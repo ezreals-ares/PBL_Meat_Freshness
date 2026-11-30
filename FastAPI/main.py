@@ -9,6 +9,17 @@ from ai_edge_litert.interpreter import Interpreter
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+<<<<<<< Updated upstream
+=======
+from meat_validator import validate_meat_coverage, validate_prediction_confidence
+from llm_service import (
+    MeatAdviceRequest,
+    MeatAdviceResponse,
+    generate_meat_advice,
+    get_groq_model,
+    is_groq_configured,
+)
+>>>>>>> Stashed changes
 from security import enforce_rate_limit, is_api_key_configured, verify_api_key
 from svm_pipeline import SVMClassifier
 
@@ -84,6 +95,10 @@ async def lifespan(app: FastAPI):
         logger.warning(
             "API_KEY belum disetel; endpoint prediksi berjalan dalam mode pengembangan tanpa autentikasi."
         )
+    if is_groq_configured():
+        logger.info("Layanan LLM Groq aktif (model: %s).", get_groq_model())
+    else:
+        logger.info("GROQ_API_KEY belum disetel; endpoint /llm/advice dinonaktifkan.")
     app.state.netv2 = NetV2Classifier(NETV2_MODEL_PATH)
     app.state.svm = SVMClassifier(SVM_MODEL_PATH)
     yield
@@ -96,7 +111,7 @@ app = FastAPI(title="PBL Meat Freshness API", lifespan=lifespan)
 def root():
     return {
         "message": "Meat Freshness API. Lihat /docs",
-        "endpoints": ["/predict/netv2", "/predict/svm", "/health"],
+        "endpoints": ["/predict/netv2", "/predict/svm", "/llm/advice", "/health"],
     }
 
 
@@ -121,5 +136,51 @@ async def predict_netv2(file: UploadFile = File(...)):
 )
 async def predict_svm(file: UploadFile = File(...)):
     image = await _read_uploaded_image(file)
+<<<<<<< Updated upstream
     probs, fallback = app.state.svm.predict(image)
     return _format_prediction("svm", probs, segmentation_fallback=fallback)
+=======
+    img01 = prepare_bgr_image(image)
+    mask, fallback, meat_coverage = segment_meat_with_coverage(img01)
+    cov_ok, cov_reason = validate_meat_coverage(meat_coverage)
+    if not cov_ok:
+        return _format_non_meat(
+            "svm",
+            cov_reason,
+            meat_coverage,
+            segmentation_fallback=fallback,
+        )
+
+    if hasattr(app.state.svm, "predict_from_prepared"):
+        probs = app.state.svm.predict_from_prepared(img01, mask)
+    else:
+        probs, fallback = app.state.svm.predict(image)
+
+    conf_ok, conf_reason = validate_prediction_confidence(probs)
+    if not conf_ok:
+        return _format_non_meat(
+            "svm",
+            conf_reason,
+            meat_coverage,
+            probs=probs,
+            segmentation_fallback=fallback,
+        )
+
+    return _format_prediction(
+        "svm",
+        probs,
+        meat_coverage=meat_coverage,
+        segmentation_fallback=fallback,
+    )
+
+
+@app.post(
+    "/llm/advice",
+    response_model=MeatAdviceResponse,
+    dependencies=[Depends(enforce_rate_limit), Depends(verify_api_key)],
+)
+def get_meat_advice_endpoint(req: MeatAdviceRequest):
+    """Endpoint konsultasi LLM Groq untuk panduan keamanan pangan dan pengolahan daging."""
+    return generate_meat_advice(req)
+
+>>>>>>> Stashed changes

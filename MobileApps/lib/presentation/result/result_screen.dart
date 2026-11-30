@@ -2,9 +2,19 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/theme.dart';
+<<<<<<< Updated upstream
 import '../../core/constants.dart';
 import '../theme/result_ui_ext.dart';
 import '../../domain/models/classification_result.dart';
+=======
+import '../widgets/curved_app_bar.dart';
+import '../widgets/safety_notice_card.dart';
+import 'widgets/freshness_result_cards.dart';
+import 'widgets/ask_ai_section.dart';
+import 'widgets/non_meat_rejection_view.dart';
+import 'widgets/result_action_button.dart';
+import 'widgets/result_image_preview.dart';
+>>>>>>> Stashed changes
 
 /// Layar Hasil — menampilkan hasil klasifikasi setelah analisis dengan hierarki modern.
 class ResultScreen extends StatelessWidget {
@@ -128,7 +138,79 @@ class ResultScreen extends StatelessWidget {
     );
   }
 
+<<<<<<< Updated upstream
   // ─── SCAN ID & MODEL BAR ──────────────────────────────────
+=======
+  Widget _buildMeatResultContent(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildScanIdBar(),
+        const SizedBox(height: 12),
+        ResultImagePreview(
+          imagePath: result.imagePath,
+          meatType: result.meatType,
+        ),
+        const SizedBox(height: 14),
+        VerdictCard(result: result),
+        const SizedBox(height: 14),
+        AskAiCard(result: result),
+        const SizedBox(height: 14),
+        ConfidenceCard(result: result),
+        if (result.probabilities != null &&
+            result.probabilities!.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          ProbabilitiesCard(probabilities: result.probabilities!),
+        ],
+        if (result.segmentationFallback == true) ...[
+          const SizedBox(height: 14),
+          _buildSegmentationFallbackNotice(),
+        ],
+        if (result.isLowConfidence) ...[
+          const SizedBox(height: 14),
+          _buildLowConfidenceWarning(),
+        ],
+        const SizedBox(height: 14),
+        const SafetyNoticeCard(
+          title: 'CATATAN KEAMANAN',
+          message: AppConstants.disclaimer,
+          uppercaseTitle: true,
+        ),
+        const SizedBox(height: 22),
+        Row(
+          children: [
+            Expanded(
+              child: ResultActionButton(
+                label: 'PINDAI LAGI',
+                icon: Icons.photo_camera_outlined,
+                iconFirst: true,
+                color: AppColors.bgSurface,
+                textColor: AppColors.textPrimary,
+                outlined: true,
+                onTap: () => Navigator.pop(context),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: ResultActionButton(
+                label: 'SELESAI',
+                icon: Icons.check_circle_rounded,
+                iconFirst: false,
+                color: AppColors.accent,
+                textColor: AppColors.onAccent,
+                outlined: false,
+                onTap: () {
+                  Navigator.of(context).popUntil((route) => route.isFirst);
+                },
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+>>>>>>> Stashed changes
   Widget _buildScanIdBar() {
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
