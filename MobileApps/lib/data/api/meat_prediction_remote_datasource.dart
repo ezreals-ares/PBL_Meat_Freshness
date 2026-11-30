@@ -30,6 +30,8 @@ abstract class MeatPredictionRemoteDataSource {
 /// untuk mengirim gambar multipart ke `/predict/netv2` dan `/predict/svm`.
 class MeatPredictionRemoteDataSourceImpl
     implements MeatPredictionRemoteDataSource {
+  static const Duration _minLlmReceiveTimeout = Duration(seconds: 45);
+
   final Dio _dio;
 
   MeatPredictionRemoteDataSourceImpl({required this._dio});
@@ -114,6 +116,12 @@ class MeatPredictionRemoteDataSourceImpl
     try {
       final trimmedMeat = meatType?.trim();
       final trimmedQuestion = question?.trim();
+      final configuredTimeout = _dio.options.receiveTimeout;
+      final llmReceiveTimeout = configuredTimeout != null &&
+              configuredTimeout > _minLlmReceiveTimeout
+          ? configuredTimeout
+          : _minLlmReceiveTimeout;
+
       final response = await _dio.post<dynamic>(
         ApiEndpoints.llmAdvice,
         data: {
@@ -124,6 +132,7 @@ class MeatPredictionRemoteDataSourceImpl
           if (trimmedQuestion != null && trimmedQuestion.isNotEmpty)
             'question': trimmedQuestion,
         },
+        options: Options(receiveTimeout: llmReceiveTimeout),
       );
 
       final data = response.data;

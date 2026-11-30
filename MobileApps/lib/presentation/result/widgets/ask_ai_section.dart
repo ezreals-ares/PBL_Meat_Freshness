@@ -7,6 +7,7 @@ import '../../../domain/repositories/llm_advice_repository.dart';
 import '../../theme/result_ui_ext.dart';
 import '../../theme/theme.dart';
 import '../../widgets/pressable_scale.dart';
+import 'ai_markdown_text.dart';
 
 /// Kartu aksi "Tanya AI Gemini" yang tampil di Layar Hasil Scan.
 class AskAiCard extends StatelessWidget {
@@ -506,13 +507,8 @@ class _AskAiBottomSheetState extends State<AskAiBottomSheet> {
                           borderRadius: BorderRadius.circular(AppRadius.md),
                           border: Border.all(color: AppColors.borderSubtle),
                         ),
-                        child: SelectableText(
-                          _adviceResult!.advice,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            height: 1.55,
-                            color: AppColors.textPrimary,
-                          ),
+                        child: AiMarkdownText(
+                          data: _adviceResult!.advice,
                         ),
                       ),
                       const SizedBox(height: 10),

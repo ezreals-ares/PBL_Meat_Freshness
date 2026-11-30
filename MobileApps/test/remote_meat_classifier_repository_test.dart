@@ -577,6 +577,7 @@ void main() {
     expect(outcome.failure, isNull);
     expect(adapter.lastOptions?.path, '/llm/advice');
     expect(adapter.lastOptions?.method, 'POST');
+    expect(adapter.lastOptions?.receiveTimeout, const Duration(seconds: 45));
     expect(adapter.lastOptions?.data, {
       'label': 'fresh',
       'confidence': 0.94,

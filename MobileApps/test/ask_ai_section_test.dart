@@ -5,6 +5,7 @@ import 'package:meatfresh_ai/domain/models/classification_result.dart';
 import 'package:meatfresh_ai/domain/models/llm_advice.dart';
 import 'package:meatfresh_ai/domain/models/prediction_model_type.dart';
 import 'package:meatfresh_ai/domain/repositories/llm_advice_repository.dart';
+import 'package:meatfresh_ai/presentation/result/widgets/ai_markdown_text.dart';
 import 'package:meatfresh_ai/presentation/result/widgets/ask_ai_section.dart';
 import 'package:meatfresh_ai/presentation/theme/theme.dart';
 import 'package:provider/provider.dart';
@@ -180,5 +181,86 @@ void main() {
 
     expect(find.text('Simpan daging segar pada suhu 0-4°C.'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'AskAiBottomSheet merender Markdown Gemini dengan rapi tanpa karakter ** mentah',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+    const markdownResponse = '''
+### **1. Penilaian Keamanan**
+- **Status Aman:** Daging dalam kondisi *segar* dengan label `half_fresh`.
+  - Sub-poin penyimpanan higienis.
+1. **Chiller (0-4°C):** Simpan selama **1-2 hari**.
+> **Penting:** Pisahkan talenan daging mentah.
+---
+''';
+    final fakeRepo = _FakeLlmAdviceRepository()
+      ..nextAdvice = const LlmAdvice(
+        status: 'success',
+        label: 'fresh',
+        model: 'gemini-3.5-flash-lite',
+        advice: markdownResponse,
+      );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: Scaffold(
+          body: AskAiBottomSheet(
+            result: freshResult,
+            adviceRepository: fakeRepo,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('**'), findsNothing);
+    expect(find.textContaining('###'), findsNothing);
+    expect(find.text('1. Penilaian Keamanan'), findsOneWidget);
+    expect(
+      find.text('Status Aman: Daging dalam kondisi segar dengan label half_fresh.'),
+      findsOneWidget,
+    );
+    expect(find.text('Sub-poin penyimpanan higienis.'), findsOneWidget);
+    expect(
+      find.text('Chiller (0-4°C): Simpan selama 1-2 hari.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Penting: Pisahkan talenan daging mentah.'),
+      findsOneWidget,
+    );
+    expect(find.byType(Divider), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('parseMarkdownInlineSpans memformat bold/italic dengan benar dan menjaga snake_case',
+      () {
+    const baseStyle = TextStyle(fontSize: 14, color: Colors.black);
+
+    final spans = parseMarkdownInlineSpans(
+      '**Suhu (0-4°C):** Simpan daging *segar* dan label half_fresh atau non_meat.',
+      baseStyle,
+    );
+
+    final textSpans = spans.whereType<TextSpan>().toList();
+    final boldSpan = textSpans.firstWhere(
+      (s) => s.children != null && s.toPlainText() == 'Suhu (0-4°C):',
+    );
+    expect(boldSpan.style?.fontWeight, FontWeight.w700);
+
+    final italicSpan = textSpans.firstWhere(
+      (s) => s.children != null && s.toPlainText() == 'segar',
+    );
+    expect(italicSpan.style?.fontStyle, FontStyle.italic);
+
+    // Pastikan tidak ada span italic yang membungkus 'half_fresh' atau 'non_meat'
+    final italicTexts = textSpans
+        .where((s) => s.style?.fontStyle == FontStyle.italic)
+        .map((s) => s.toPlainText())
+        .toList();
+    expect(italicTexts, ['segar']);
   });
 }
