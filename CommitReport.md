@@ -3,33 +3,39 @@
 **Proyek:** Meat Fresh AI — Deteksi Kesegaran Daging Berbasis Citra (PBL Terintegrasi, Semester 5)
 **Repository:** [ezreals-ares/PBL_Meat_Freshness](https://github.com/ezreals-ares/PBL_Meat_Freshness)
 **Branch yang dilaporkan:** `dev` (branch aktif pengembangan)
-**Periode commit:** 9 September 2026 – 29 November 2026
-**Tanggal laporan dibuat:** 30 November 2026, 20.03 WIB
+**Periode commit:** 9 September 2026 – 30 November 2026
+**Tanggal laporan dibuat:** 30 November 2026, 20.08 WIB
 **Sumber data:** Riwayat commit GitHub branch `dev`, dicek langsung pada 30 November 2026
 
 ## Ringkasan
 
-Total **88 commit** oleh **4 kontributor** di branch `dev` selama periode tersebut.
+Total **95 commit** oleh **4 kontributor** di branch `dev` selama periode tersebut.
 
 | Anggota | GitHub | Peran | Commit | Persentase | Commit pertama | Commit terakhir |
 |---|---|---|---|---|---|---|
-| Nawaf Azril Annaufal | `ezreals-ares` | Project Manager | 70 | 79.5% | 09 Sep 2026 11.12 WIB | 29 Nov 2026 00.57 WIB |
-| Rafi Abyantara Pratama | `rafi1624` | Mobile Engineer | 13 | 14.8% | 22 Okt 2026 09.26 WIB | 22 Nov 2026 12.07 WIB |
-| Adellia Salsa Al Barra | `Adellia03` | QA / Tester — QA Lead | 3 | 3.4% | 12 Okt 2026 09.46 WIB | 12 Okt 2026 09.57 WIB |
-| Bima Adiwijaya | `bimaadiwijaya8` | ML Engineer | 2 | 2.3% | 21 Okt 2026 16.44 WIB | 02 Nov 2026 06.46 WIB |
+| Nawaf Azril Annaufal | `ezreals-ares` | Project Manager | 76 | 80.0% | 09 Sep 2026 11.12 WIB | 30 Nov 2026 20.07 WIB |
+| Rafi Abyantara Pratama | `rafi1624` | Mobile Engineer | 14 | 14.7% | 22 Okt 2026 09.26 WIB | 30 Nov 2026 09.04 WIB |
+| Adellia Salsa Al Barra | `Adellia03` | QA / Tester — QA Lead | 3 | 3.2% | 12 Okt 2026 09.46 WIB | 12 Okt 2026 09.57 WIB |
+| Bima Adiwijaya | `bimaadiwijaya8` | ML Engineer | 2 | 2.1% | 21 Okt 2026 16.44 WIB | 02 Nov 2026 06.46 WIB |
 
 ## Nawaf Azril Annaufal — Project Manager
 
 - **GitHub:** [ezreals-ares](https://github.com/ezreals-ares)
-- **Total commit di `dev`:** 70 (52 commit langsung, 18 merge commit)
-- **Periode aktif:** 09 Sep 2026 11.12 – 29 Nov 2026 00.57 WIB
+- **Total commit di `dev`:** 76 (57 commit langsung, 19 merge commit)
+- **Periode aktif:** 09 Sep 2026 11.12 – 30 Nov 2026 20.07 WIB
 
-**Fokus pekerjaan:** inisiasi Flutter, FastAPI (`/predict/svm` dan `/predict/netv2`, autentikasi API key, rate limiting, validasi heuristik non-meat), integrasi Dio dan arsitektur domain/data/presentation, dokumentasi dan README, pengujian E2E Appium WebdriverIO dengan Allure reporting dan pengujian unit data/domain, modularisasi widget home/capture/result, hardening SQLite dan parsing model, optimasi performa (classify-first, shell, preview, riwayat), SettingsScreen dan pengecekan kesehatan server (ServerHealthRepository, endpoint /health), fullscreen image viewer hasil scan, multi-select dan batch delete riwayat, transisi tab dan indikator bottom nav, serta sinkronisasi dokumentasi (README, DOKUMENTASI v1.4.0) dan spesifikasi E2E, serta me-merge PR dari branch fs1, fs3, dan fs4.
+**Fokus pekerjaan:** inisiasi Flutter, FastAPI (`/predict/svm` dan `/predict/netv2`, autentikasi API key, rate limiting, validasi heuristik non-meat), integrasi Dio dan arsitektur domain/data/presentation, dokumentasi dan README, pengujian E2E Appium WebdriverIO dengan Allure reporting dan pengujian unit data/domain, modularisasi widget home/capture/result, hardening SQLite dan parsing model, optimasi performa (classify-first, shell, preview, riwayat), SettingsScreen dan pengecekan kesehatan server (ServerHealthRepository, endpoint /health), fullscreen image viewer hasil scan, multi-select dan batch delete riwayat, transisi tab dan indikator bottom nav, serta sinkronisasi dokumentasi (README, DOKUMENTASI v1.4.0) dan spesifikasi E2E, migrasi asisten food-safety LLM dari Groq ke Google AI Studio Gemini (fallback model, retry, penanganan 503, render Markdown AI) dan dokumentasi alur training SVM, serta me-merge PR dari branch fs1, fs3, dan fs4.
 
 ### Daftar commit
 
 | Tanggal (WIB) | SHA | Pesan commit |
 |---|---|---|
+| 30 Nov 2026 20.07 | `8f65093` | Merge pull request #17 from ezreals-ares/fs1 |
+| 30 Nov 2026 20.05 | `1f4ee68` | docs(report): update CommitReport.md |
+| 30 Nov 2026 12.57 | `835abc7` | fix(mobile): render AI Markdown responses and extend LLM receive timeout |
+| 30 Nov 2026 12.57 | `c5720aa` | fix(llm): add Gemini fallback models, retry logic, and 503 handling |
+| 30 Nov 2026 10.13 | `2194e73` | feat(llm): merge fs4 and migrate food-safety assistant from Groq to Google AI Studio Gemini |
+| 30 Nov 2026 09.55 | `842d3a7` | feat(docs): add SVM training flow documentation for meat freshness classification |
 | 29 Nov 2026 00.57 | `c273b4c` | Merge pull request #15 from ezreals-ares/fs1 |
 | 29 Nov 2026 00.56 | `9b71965` | docs: sync root README, MobileApps DOKUMENTASI, and AutomationTest README |
 | 29 Nov 2026 00.49 | `1f3d83a` | feat(mobile): add fullscreen image viewer on scan results and sync documentation |
@@ -104,15 +110,16 @@ Total **88 commit** oleh **4 kontributor** di branch `dev` selama periode terseb
 ## Rafi Abyantara Pratama — Mobile Engineer
 
 - **GitHub:** [rafi1624](https://github.com/rafi1624)
-- **Total commit di `dev`:** 13 (12 commit langsung, 1 merge commit)
-- **Periode aktif:** 22 Okt 2026 09.26 – 22 Nov 2026 12.07 WIB
+- **Total commit di `dev`:** 14 (13 commit langsung, 1 merge commit)
+- **Periode aktif:** 22 Okt 2026 09.26 – 30 Nov 2026 09.04 WIB
 
-**Fokus pekerjaan:** implementasi dan redesign aplikasi Flutter — tema neo-brutalist, dashboard, kamera/scan, hasil klasifikasi, riwayat scan, navigasi, widget, serta model ShuffleNet.
+**Fokus pekerjaan:** implementasi dan redesign aplikasi Flutter — tema neo-brutalist, dashboard, kamera/scan, hasil klasifikasi, riwayat scan, navigasi, widget, serta model ShuffleNet; dan asisten LLM Groq untuk food-safety.
 
 ### Daftar commit
 
 | Tanggal (WIB) | SHA | Pesan commit |
 |---|---|---|
+| 30 Nov 2026 09.04 | `d2a3e5f` | feat (llm) : tambah llm groq |
 | 22 Nov 2026 12.07 | `4f831b9` | test: add widget tests for history and redesigned screens |
 | 22 Nov 2026 12.07 | `f15f6f7` | feat(history): update scan history list UI and filter chips |
 | 22 Nov 2026 12.07 | `116cf65` | feat(result): modernize classification result verdict and confidence display |
@@ -162,9 +169,9 @@ Total **88 commit** oleh **4 kontributor** di branch `dev` selama periode terseb
 
 | Branch | Keterangan |
 |---|---|
-| `dev` | Branch aktif. 88 commit, 4 kontributor. Commit terakhir: `Merge pull request #15 from ezreals-ares/fs1` oleh Nawaf, 29 November 2026 pukul 00.57 WIB. |
-| `fs1` | 92 commit — 5 commit baru 30 Nov 2026 (09.04–12.57 WIB) yang belum masuk `dev`: `d2a3e5f` LLM Groq oleh Rafi, `842d3a7` dokumentasi SVM, `2194e73` migrasi asisten food-safety dari Groq ke Gemini, `c5720aa` fallback model Gemini, dan `835abc7` render Markdown AI; fs1 tertinggal 1 commit dari `dev`: merge commit `c273b4c` (PR #15). |
-| `fs4` | 58 commit — 1 commit baru `d2a3e5f` "feat (llm) : tambah llm groq" oleh Rafi (30 Nov 2026 09.04 WIB), sudah masuk `fs1`, belum di-merge ke `dev`. Sebelumnya 57 commit, isinya pekerjaan Rafi (redesign UI 22 Nov 2026), sudah di-merge ke `dev` lewat PR #11. |
+| `dev` | Branch aktif. 95 commit, 4 kontributor. Commit terakhir: `Merge pull request #17 from ezreals-ares/fs1` oleh Nawaf, 30 November 2026 pukul 20.07 WIB. |
+| `fs1` | 92 commit — seluruh isi fs1 sudah masuk `dev` lewat PR #17 (merge 30 Nov 2026 pukul 20.07 WIB). fs1 tertinggal 3 commit dari `dev`: merge commit `c273b4c` (PR #15), `1f4ee68` (update CommitReport.md), dan merge commit `8f65093` (PR #17) itu sendiri. |
+| `fs4` | 58 commit — commit `d2a3e5f` LLM Groq oleh Rafi (30 Nov 2026 09.04 WIB) kini sudah masuk `dev` lewat PR #17. Sebelumnya isinya pekerjaan Rafi (redesign UI 22 Nov 2026), sudah di-merge ke `dev` lewat PR #11. |
 | `fs3` | 3 commit — 2 commit Bima (Colab, 21 Okt dan 1 Nov 2026) ditambah initial commit. Keduanya sudah masuk `dev` lewat PR #2 dan PR #4. |
-| `fs2` | 64 commit — berisi 63 commit `dev` per 22 November 2026 ditambah 1 commit `b9c6260` "add integration_test" oleh Adellia03 (23 Nov 2026 04.57 WIB). Commit tambahan ini belum di-merge ke `dev`, dan fs2 tertinggal 25 commit dari `dev`: `411aa7d` (update CommitReport.md, 24 Nov 2026), 15 commit 28 November 2026, dan 9 commit 29 November 2026. |
+| `fs2` | 64 commit — berisi 63 commit `dev` per 22 November 2026 ditambah 1 commit `b9c6260` "add integration_test" oleh Adellia03 (23 Nov 2026 04.57 WIB). Commit tambahan ini belum di-merge ke `dev`, dan fs2 tertinggal 32 commit dari `dev`: `411aa7d` (update CommitReport.md, 24 Nov 2026), 15 commit 28 November 2026, 9 commit 29 November 2026, `1f4ee68` (update CommitReport.md, 30 Nov 2026), 5 commit LLM 30 November 2026, dan merge PR #17 (`8f65093`). |
 | `production` | 89 commit — `dev` di-merge ke `production` lewat PR #16 (merge 29 Nov 2026 pukul 14.40 WIB, `62b401c`). Production kini berisi seluruh 88 commit `dev` ditambah merge commit tersebut; ini merge pertama dari `dev` ke `production`. |
