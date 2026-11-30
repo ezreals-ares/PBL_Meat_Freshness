@@ -9,6 +9,13 @@ from ai_edge_litert.interpreter import Interpreter
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from llm_service import (
+    MeatAdviceRequest,
+    MeatAdviceResponse,
+    generate_meat_advice,
+    get_gemini_model,
+    is_gemini_configured,
+)
 from meat_validator import validate_meat_coverage, validate_prediction_confidence
 from security import enforce_rate_limit, is_api_key_configured, verify_api_key
 from svm_pipeline import (
@@ -126,6 +133,10 @@ async def lifespan(app: FastAPI):
         logger.warning(
             "API_KEY belum disetel; endpoint prediksi berjalan dalam mode pengembangan tanpa autentikasi."
         )
+    if is_gemini_configured():
+        logger.info("Layanan LLM Gemini aktif (model: %s).", get_gemini_model())
+    else:
+        logger.info("GEMINI_API_KEY belum disetel; endpoint /llm/advice dinonaktifkan.")
     app.state.netv2 = NetV2Classifier(NETV2_MODEL_PATH)
     app.state.svm = SVMClassifier(SVM_MODEL_PATH)
     yield
@@ -138,7 +149,7 @@ app = FastAPI(title="PBL Meat Freshness API", lifespan=lifespan)
 def root():
     return {
         "message": "Meat Freshness API. Lihat /docs",
-        "endpoints": ["/predict/netv2", "/predict/svm", "/health"],
+        "endpoints": ["/predict/netv2", "/predict/svm", "/llm/advice", "/health"],
     }
 
 
@@ -204,3 +215,13 @@ async def predict_svm(file: UploadFile = File(...)):
         meat_coverage=meat_coverage,
         segmentation_fallback=fallback,
     )
+
+
+@app.post(
+    "/llm/advice",
+    response_model=MeatAdviceResponse,
+    dependencies=[Depends(enforce_rate_limit), Depends(verify_api_key)],
+)
+def get_meat_advice_endpoint(req: MeatAdviceRequest):
+    """Endpoint konsultasi LLM Gemini untuk panduan keamanan pangan dan pengolahan daging."""
+    return generate_meat_advice(req)

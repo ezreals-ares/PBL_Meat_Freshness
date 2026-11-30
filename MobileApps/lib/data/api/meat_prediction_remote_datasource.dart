@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 
 import '../errors/app_exceptions.dart';
+import '../models/llm_advice_model.dart';
 import '../models/prediction_response_model.dart';
 import 'api_endpoints.dart';
 
@@ -15,6 +16,14 @@ abstract class MeatPredictionRemoteDataSource {
 
   /// Cek ketersediaan layanan backend lewat endpoint `/health`.
   Future<void> checkHealth();
+
+  /// Konsultasi asisten AI Gemini lewat endpoint `/llm/advice`.
+  Future<LlmAdviceModel> requestAdvice({
+    required String label,
+    required double confidence,
+    String? meatType,
+    String? question,
+  });
 }
 
 /// Implementasi [MeatPredictionRemoteDataSource] menggunakan library [Dio]
@@ -92,6 +101,46 @@ class MeatPredictionRemoteDataSourceImpl
       throw _mapDioException(e);
     } catch (e) {
       throw InferenceException('Gagal memeriksa status server.', e);
+    }
+  }
+
+  @override
+  Future<LlmAdviceModel> requestAdvice({
+    required String label,
+    required double confidence,
+    String? meatType,
+    String? question,
+  }) async {
+    try {
+      final trimmedMeat = meatType?.trim();
+      final trimmedQuestion = question?.trim();
+      final response = await _dio.post<dynamic>(
+        ApiEndpoints.llmAdvice,
+        data: {
+          'label': label,
+          'confidence': confidence,
+          if (trimmedMeat != null && trimmedMeat.isNotEmpty)
+            'meat_type': trimmedMeat,
+          if (trimmedQuestion != null && trimmedQuestion.isNotEmpty)
+            'question': trimmedQuestion,
+        },
+      );
+
+      final data = response.data;
+      if (data is! Map<String, dynamic>) {
+        throw const InferenceException('Format respons server tidak valid.');
+      }
+
+      return LlmAdviceModel.fromJson(data);
+    } on AppException {
+      rethrow;
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    } catch (e) {
+      throw InferenceException(
+        'Terjadi kesalahan saat memproses konsultasi Gemini AI.',
+        e,
+      );
     }
   }
 

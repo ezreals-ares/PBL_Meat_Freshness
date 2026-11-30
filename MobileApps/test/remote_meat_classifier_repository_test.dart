@@ -8,6 +8,7 @@ import 'package:meatfresh_ai/core/failures.dart';
 import 'package:meatfresh_ai/data/api/api_endpoints.dart';
 import 'package:meatfresh_ai/data/api/dio_client.dart';
 import 'package:meatfresh_ai/data/api/meat_prediction_remote_datasource.dart';
+import 'package:meatfresh_ai/data/repositories/remote_llm_advice_repository.dart';
 import 'package:meatfresh_ai/data/repositories/remote_meat_classifier_repository.dart';
 import 'package:meatfresh_ai/data/repositories/remote_server_health_repository.dart';
 import 'package:meatfresh_ai/domain/models/prediction_model_type.dart';
@@ -547,5 +548,108 @@ void main() {
       errorOutcome.failure,
       isA<ServerFailure>().having((f) => f.statusCode, 'statusCode', 503),
     );
+  });
+
+  test('RemoteLlmAdviceRepository memanggil POST /llm/advice dan mengembalikan LlmAdvice Gemini',
+      () async {
+    final adapter = _FakeHttpClientAdapter(
+      (_) => _jsonResponse({
+        'status': 'success',
+        'label': 'fresh',
+        'model': 'gemini-2.5-flash',
+        'advice': 'Daging segar aman diolah atau disimpan di chiller 0-4°C.',
+        'safety_warning': null,
+      }, 200),
+    );
+    final dio = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = adapter;
+    final repo = RemoteLlmAdviceRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio),
+    );
+
+    final outcome = await repo.getAdvice(
+      label: 'fresh',
+      confidence: 0.94,
+      meatType: 'Daging Sapi',
+      question: 'Tahan berapa lama di kulkas?',
+    );
+
+    expect(outcome.failure, isNull);
+    expect(adapter.lastOptions?.path, '/llm/advice');
+    expect(adapter.lastOptions?.method, 'POST');
+    expect(adapter.lastOptions?.data, {
+      'label': 'fresh',
+      'confidence': 0.94,
+      'meat_type': 'Daging Sapi',
+      'question': 'Tahan berapa lama di kulkas?',
+    });
+    expect(outcome.advice?.model, 'gemini-2.5-flash');
+    expect(
+      outcome.advice?.advice,
+      'Daging segar aman diolah atau disimpan di chiller 0-4°C.',
+    );
+    expect(outcome.advice?.safetyWarning, isNull);
+  });
+
+  test('RemoteLlmAdviceRepository memetakan HTTP 503/429 ke ServerFailure dan timeout ke NetworkFailure',
+      () async {
+    final err503Adapter = _FakeHttpClientAdapter(
+      (_) => _jsonResponse({
+        'detail': 'Layanan AI LLM Gemini belum dikonfigurasi pada server.',
+      }, 503),
+    );
+    final dio503 = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = err503Adapter;
+    final repo503 = RemoteLlmAdviceRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio503),
+    );
+
+    final out503 = await repo503.getAdvice(label: 'fresh', confidence: 0.9);
+    expect(out503.advice, isNull);
+    expect(
+      out503.failure,
+      isA<ServerFailure>()
+          .having((f) => f.statusCode, 'statusCode', 503)
+          .having(
+            (f) => f.message,
+            'message',
+            'Layanan AI LLM Gemini belum dikonfigurasi pada server.',
+          ),
+    );
+
+    final err429Adapter = _FakeHttpClientAdapter(
+      (_) => _jsonResponse({
+        'detail': 'Batas penggunaan Gemini API tercapai (Rate Limit).',
+      }, 429),
+    );
+    final dio429 = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = err429Adapter;
+    final repo429 = RemoteLlmAdviceRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio429),
+    );
+
+    final out429 = await repo429.getAdvice(label: 'spoiled', confidence: 0.98);
+    expect(out429.advice, isNull);
+    expect(
+      out429.failure,
+      isA<ServerFailure>().having((f) => f.statusCode, 'statusCode', 429),
+    );
+
+    final timeoutAdapter = _FakeHttpClientAdapter((options) {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.receiveTimeout,
+      );
+    });
+    final dioTimeout = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = timeoutAdapter;
+    final repoTimeout = RemoteLlmAdviceRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dioTimeout),
+    );
+
+    final outTimeout =
+        await repoTimeout.getAdvice(label: 'fresh', confidence: 0.9);
+    expect(outTimeout.advice, isNull);
+    expect(outTimeout.failure, isA<NetworkFailure>());
   });
 }

@@ -6,6 +6,7 @@ import '../theme/result_ui_ext.dart';
 import '../theme/theme.dart';
 import '../widgets/curved_app_bar.dart';
 import '../widgets/safety_notice_card.dart';
+import 'widgets/ask_ai_section.dart';
 import 'widgets/freshness_result_cards.dart';
 import 'widgets/non_meat_rejection_view.dart';
 import 'widgets/result_action_button.dart';
@@ -75,6 +76,8 @@ class ResultScreen extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         VerdictCard(result: result),
+        const SizedBox(height: 14),
+        AskAiCard(result: result),
         const SizedBox(height: 14),
         ConfidenceCard(result: result),
         if (result.probabilities != null &&

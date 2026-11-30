@@ -94,22 +94,26 @@ MobileApps/
 │   │   │   └── app_exceptions.dart        ← Exception internal khusus Data Layer
 │   │   ├── models/                        ← Mapper eksternal (JSON & SQLite)
 │   │   │   ├── classification_model.dart  ← Model SQLite + konversi toEntity()
+│   │   │   ├── llm_advice_model.dart      ← Parsing JSON /llm/advice (Gemini)
 │   │   │   ├── model_type_codec.dart      ← Codec murni Dart ('netv2'/'svm' ↔ enum)
 │   │   │   └── prediction_response_model.dart ← Parsing JSON FastAPI + normalisasi label
 │   │   └── repositories/                  ← Implementasi kontrak domain (konversi Exception → Failure)
 │   │       ├── sqlite_classification_repository.dart  ← SqliteClassificationRepository
 │   │       ├── local_image_storage_repository.dart    ← LocalImageStorageRepository
+│   │       ├── remote_llm_advice_repository.dart      ← RemoteLlmAdviceRepository
 │   │       ├── remote_meat_classifier_repository.dart ← RemoteMeatClassifierRepository
 │   │       └── remote_server_health_repository.dart   ← RemoteServerHealthRepository
 │   │
 │   ├── domain/                            ← Business logic & kontrak (100% murni Dart)
 │   │   ├── models/
 │   │   │   ├── classification_result.dart ← Entity utama hasil klasifikasi
+│   │   │   ├── llm_advice.dart            ← Entity rekomendasi AI Gemini
 │   │   │   ├── prediction_model_type.dart ← Enum pilihan model AI (netv2, svm)
 │   │   │   └── prediction_output.dart     ← Entity output prediksi dari classifier
 │   │   ├── repositories/                  ← Kontrak abstrak (mengembalikan Record + Failure)
 │   │   │   ├── classification_repository.dart
 │   │   │   ├── image_storage_repository.dart
+│   │   │   ├── llm_advice_repository.dart
 │   │   │   ├── meat_classifier_repository.dart
 │   │   │   └── server_health_repository.dart
 │   │   └── usecases/
@@ -163,8 +167,9 @@ MobileApps/
 │   ├── images/
 │   │   └── hero_fresh_meat.jpg            ← Foto hero daging segar untuk Beranda
 │   └── model/                             ← Direktori asset model
-├── test/                                  ← Unit & widget tests (69 test)
+├── test/                                  ← Unit & widget tests (74 test)
 │   ├── analyze_meat_usecase_test.dart
+│   ├── ask_ai_section_test.dart
 │   ├── classification_model_test.dart
 │   ├── domain_models_test.dart
 │   ├── format_test.dart
@@ -209,11 +214,12 @@ Proyek ini mengikuti pola **Clean Architecture (Layer-first)** dengan arah depen
 │                                                         │
 │  Use Case : AnalyzeMeatUseCase                          │
 │  Entities : ClassificationResult, PredictionOutput,     │
-│             PredictionModelType                         │
+│             PredictionModelType, LlmAdvice              │
 │  Kontrak  : ClassificationRepository,                   │
 │             MeatClassifierRepository,                   │
 │             ImageStorageRepository,                     │
-│             ServerHealthRepository                      │
+│             ServerHealthRepository,                     │
+│             LlmAdviceRepository                         │
 └────────────────────┬────────────────────────────────────┘
                      │ mengimplementasikan kontrak
 ┌────────────────────▼────────────────────────────────────┐
@@ -222,8 +228,10 @@ Proyek ini mengikuti pola **Clean Architecture (Layer-first)** dengan arah depen
 │  SqliteClassificationRepository → ClassificationDao → DB  │
 │  RemoteMeatClassifierRepository → RemoteDataSource → Dio│
 │  RemoteServerHealthRepository   → RemoteDataSource → Dio│
+│  RemoteLlmAdviceRepository      → RemoteDataSource → Dio│
 │  LocalImageStorageRepository    → File Storage          │
-│  Models: ClassificationModel, PredictionResponseModel   │
+│  Models: ClassificationModel, PredictionResponseModel,  │
+│          LlmAdviceModel                                 │
 └─────────────────────────────────────────────────────────┘
                      │ fondasi (Dart murni)
 ┌────────────────────▼────────────────────────────────────┐
@@ -425,7 +433,7 @@ Mengelola state daftar riwayat (`items`, `filteredItems`, `activeFilter`, `isLoa
 - `lib/presentation/settings/settings_screen.dart` — Halaman **PENGATURAN** (preferensi model AI default, tes koneksi `/health` server AI, status & permintaan izin kamera/galeri + buka pengaturan sistem, panduan foto akurat, tentang aplikasi, dan disclaimer).
 - `lib/presentation/capture/capture_screen.dart` — Header melengkung burgundy-ruby, viewfinder interaktif berdenyut, tips foto, pengambilan foto dari kamera/galeri, loading overlay `AppLoadingOverlay`, serta sinkronisasi `HistoryProvider.loadHistory()` saat hasil valid (`isMeat == true`).
 - `lib/presentation/preview/preview_screen.dart` — Menggunakan `CurvedAppBar` + *floating control sheet* pemilih model AI (`MOBILENET V2` / `SVM`).
-- `lib/presentation/result/result_screen.dart` — Orkestrator halaman hasil yang memisahkan sub-widget di `result/widgets/` (`VerdictCard`, `ConfidenceCard`, `ProbabilitiesCard`, `ResultImagePreview` dengan *fullscreen pinch-to-zoom* saat gambar diketuk, `NonMeatRejectionView`, `ResultActionButton`) serta memakai `CurvedAppBar` dan `SafetyNoticeCard`.
+- `lib/presentation/result/result_screen.dart` — Orkestrator halaman hasil yang memisahkan sub-widget di `result/widgets/` (`VerdictCard`, `AskAiCard`/`AskAiBottomSheet` asisten **Google AI Studio Gemini**, `ConfidenceCard`, `ProbabilitiesCard`, `ResultImagePreview` dengan *fullscreen pinch-to-zoom* saat gambar diketuk, `NonMeatRejectionView`, `ResultActionButton`) serta memakai `CurvedAppBar` dan `SafetyNoticeCard`.
 - `lib/presentation/history/history_screen.dart` — Menggunakan `CustomScrollView` + `SliverList.builder` (*lazy-loading*) dengan `HistoryCard` di `history/widgets/`, 4 chip filter status (**SEMUA**, **SEGAR**, **SETENGAH SEGAR**, **BUSUK**), tombol `HAPUS SEMUA` di mode normal, serta bar seleksi **PILIH SEMUA**, **BATAL**, dan **HAPUS TERPILIH** di mode pilih.
 - `lib/presentation/theme/theme.dart` — Palet `AppColors`, `AppShadows`, `AppRadius`, `AppSpacing`, `AppTextStyles`, dan `buildAppTheme()`.
 - `lib/presentation/theme/result_ui_ext.dart` — Extension `ClassificationResultUiExt` (`statusColor`, `statusSoftColor`, `statusInkColor`, `statusIcon`, `statusAdvice`) khusus UI Flutter.
@@ -446,6 +454,7 @@ Terletak di `lib/presentation/widgets/`:
 
 ### 🧪 Tests
 
+- `test/ask_ai_section_test.dart` — Widget test `AskAiCard` & `AskAiBottomSheet` (konsultasi Gemini AI, pertanyaan lanjutan, `safetyWarning`, error & `Coba Lagi` pada `360dp`).
 - `test/analyze_meat_usecase_test.dart` — Menguji alur *classify-first* (`netv2` & `svm`), `clock` deterministik, `NetworkFailure` & penolakan `non_meat` tanpa menyentuh storage/SQLite, `ValidationFailure`, pembersihan gambar saat `save()` DB gagal, serta *null guard* tanpa `!`.
 - `test/domain_models_test.dart` — Menguji `ClassificationResult` & `PredictionOutput` (`displayName`, `isNonMeat`, `isLowConfidence`, clamping `confidencePercent`, dan *value equality*).
 - `test/classification_model_test.dart` — Menguji serialisasi `toMap`/`fromMap`/`toEntity` SQLite, kompatibilitas baris v1, `fromEntity` (`isMeat`/`rejectionReason`), dan ketahanan terhadap JSON/tanggal/model korup.
@@ -578,8 +587,9 @@ Terletak di `lib/presentation/widgets/`:
 - [x] **Tampilan detail probabilitas, info SVM fallback, & fullscreen preview** — `modelType`, `probabilities`, dan `segmentationFallback` disimpan di SQLite (v3, terindeks pada `created_at DESC`) dan ditampilkan di `ResultScreen` serta `HistoryScreen`; foto hasil pindai mendukung ketuk untuk *fullscreen pinch-to-zoom*
 - [x] **Menu Pengaturan & status koneksi server** — `SettingsScreen` menyediakan pilihan model default, cek `/health` server AI, status/permintaan izin kamera & galeri, panduan foto, serta info aplikasi & disclaimer
 - [x] **Multi-select & hapus massal riwayat** — `HistoryScreen` mendukung mode **PILIH / PILIH SEMUA**, **BATAL**, **HAPUS TERPILIH**, dan **HAPUS SEMUA**
+- [x] **Asisten AI Google AI Studio (Gemini)** — Endpoint `POST /llm/advice` (`FastAPI/llm_service.py`) terhubung melalui `RemoteLlmAdviceRepository` ke `AskAiCard`/`AskAiBottomSheet` di `ResultScreen` & `NonMeatRejectionView`
 - [x] **Validasi non-daging (Opsi C) & pembersihan *orphan image*** — `isMeat: false` ditolak di `ResultScreen` tanpa disimpan ke SQLite
-- [x] Unit & widget tests (`69/69` lulus) + E2E Appium (`AutomationTest/`, `4/4` spec lulus)
+- [x] Unit & widget tests (`74/74` lulus) + E2E Appium (`AutomationTest/`, `4/4` spec lulus) + FastAPI unittest (`22/22` OK)
 - [x] Verifikasi `flutter analyze` bersih (`No issues found!`)
 
 ### 🚧 Masih TODO
