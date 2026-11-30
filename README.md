@@ -20,12 +20,12 @@ PBL_Meat_Freshness/
 
 ## Fitur Utama
 
-- **Pindai, Pilih Model AI & Preview Fullscreen** — Ambil foto dari kamera atau unggah dari galeri, pilih model **MobileNetV2** (`NETV2`, Deep Learning CNN) atau **SVM** (Fitur Warna & Tekstur), dapatkan klasifikasi (`SEGAR` / `SETENGAH SEGAR` / `BUSUK`) beserta penolakan otomatis objek non-daging, skor kepercayaan, distribusi probabilitas, dan ketuk gambar hasil untuk tampilan *fullscreen pinch-to-zoom*.
+- **Pindai, Pilih Model AI, Preview Fullscreen & Asisten Gemini AI** — Ambil foto dari kamera atau unggah dari galeri, pilih model **MobileNetV2** (`NETV2`, Deep Learning CNN) atau **SVM** (Fitur Warna & Tekstur), dapatkan klasifikasi (`SEGAR` / `SETENGAH SEGAR` / `BUSUK`) beserta penolakan otomatis objek non-daging, skor kepercayaan, distribusi probabilitas, ketuk gambar hasil untuk tampilan *fullscreen pinch-to-zoom*, dan konsultasikan keamanan/pengolahan daging ke asisten **Google AI Studio (Gemini)** (`POST /llm/advice`).
 - **Riwayat Klasifikasi Lokal (SQLite)** — Menyimpan hasil pindai lengkap dengan foto lokal, model yang dipakai, timestamp, 4 filter status (`SEMUA`, `SEGAR`, `SETENGAH SEGAR`, `BUSUK`), serta mode pilih/pilih semua, hapus terpilih, dan hapus semua.
 - **Menu Pengaturan** — Mengatur model AI default, memeriksa status & latensi koneksi `/health` server AI, memantau/meminta izin kamera & galeri, serta panduan pengambilan foto akurat.
-- **Keamanan & Konfigurasi Produksi API** — Endpoint inferensi `/predict/netv2` dan `/predict/svm` dilindungi header `X-API-Key` dan *sliding-window rate limiting* di `FastAPI/`, serta injeksi konfigurasi `--dart-define-from-file=env.json` di `MobileApps/` tanpa URL hardcoded.
+- **Keamanan & Konfigurasi Produksi API** — Endpoint inferensi `/predict/netv2`, `/predict/svm`, dan `/llm/advice` dilindungi header `X-API-Key` dan *sliding-window rate limiting* di `FastAPI/`, serta injeksi konfigurasi `--dart-define-from-file=env.json` di `MobileApps/` tanpa URL hardcoded.
 - **Panduan Keamanan & Penyimpanan** — Informasi suhu chiller/freezer serta peringatan batasan analisis visual.
-- **Pengujian Otomatis** — Unit & widget test Flutter (`MobileApps/test/`), unit test keamanan & validasi non-daging FastAPI (`FastAPI/test_security.py`, `FastAPI/test_meat_validator.py`), dan E2E test Android (`AutomationTest/`).
+- **Pengujian Otomatis** — Unit & widget test Flutter (`MobileApps/test/`), unit test FastAPI (`FastAPI/test_security.py`, `FastAPI/test_meat_validator.py`, `FastAPI/test_llm_service.py`), dan E2E test Android (`AutomationTest/`).
 
 ---
 
@@ -47,10 +47,10 @@ cd FastAPI
 copy .env.example .env   # isi API_KEY sesuai kebutuhan
 docker compose up -d --build
 ```
-Atau jalankan unit test keamanan & validator non-daging:
+Atau jalankan unit test keamanan, validator non-daging, & layanan LLM Gemini:
 ```powershell
 cd FastAPI
-.\.venv\Scripts\python.exe -m unittest -v test_security.py test_meat_validator.py
+.\.venv\Scripts\python.exe -m unittest -v test_security.py test_meat_validator.py test_llm_service.py
 ```
 
 ### 2. Aplikasi Mobile (`MobileApps/`)

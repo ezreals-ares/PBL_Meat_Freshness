@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../domain/models/classification_result.dart';
 import '../../theme/result_ui_ext.dart';
 import '../../theme/theme.dart';
+import 'ask_ai_section.dart';
 import 'result_action_button.dart';
 import 'result_image_preview.dart';
 
@@ -166,6 +167,8 @@ class NonMeatRejectionView extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 14),
+        AskAiCard(result: result),
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(16),

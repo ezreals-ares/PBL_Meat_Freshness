@@ -4,11 +4,13 @@ import 'package:meatfresh_ai/core/failures.dart';
 import 'package:meatfresh_ai/data/api/dio_client.dart';
 import 'package:meatfresh_ai/data/api/meat_prediction_remote_datasource.dart';
 import 'package:meatfresh_ai/data/repositories/local_image_storage_repository.dart';
+import 'package:meatfresh_ai/data/repositories/remote_llm_advice_repository.dart';
 import 'package:meatfresh_ai/data/repositories/remote_meat_classifier_repository.dart';
 import 'package:meatfresh_ai/data/repositories/remote_server_health_repository.dart';
 import 'package:meatfresh_ai/domain/models/classification_result.dart';
 import 'package:meatfresh_ai/domain/models/prediction_model_type.dart';
 import 'package:meatfresh_ai/domain/repositories/classification_repository.dart';
+import 'package:meatfresh_ai/domain/repositories/llm_advice_repository.dart';
 import 'package:meatfresh_ai/domain/repositories/server_health_repository.dart';
 import 'package:meatfresh_ai/domain/usecases/analyze_meat_usecase.dart';
 import 'package:meatfresh_ai/presentation/capture/capture_screen.dart';
@@ -55,6 +57,13 @@ ScanProvider _buildScanProvider() {
 ServerHealthRepository _buildHealthRepository() {
   final dio = DioClient.create(baseUrl: 'https://example.test');
   return RemoteServerHealthRepository(
+    remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio),
+  );
+}
+
+LlmAdviceRepository _buildLlmAdviceRepository() {
+  final dio = DioClient.create(baseUrl: 'https://example.test');
+  return RemoteLlmAdviceRepository(
     remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio),
   );
 }
@@ -293,6 +302,9 @@ void main() {
         providers: [
           Provider<ServerHealthRepository>.value(
             value: _buildHealthRepository(),
+          ),
+          Provider<LlmAdviceRepository>.value(
+            value: _buildLlmAdviceRepository(),
           ),
           ChangeNotifierProvider(create: (_) => _buildScanProvider()),
         ],
