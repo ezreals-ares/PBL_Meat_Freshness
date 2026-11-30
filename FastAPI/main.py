@@ -13,6 +13,7 @@ from llm_service import (
     MeatAdviceRequest,
     MeatAdviceResponse,
     generate_meat_advice,
+    get_gemini_fallback_models,
     get_gemini_model,
     is_gemini_configured,
 )
@@ -134,7 +135,11 @@ async def lifespan(app: FastAPI):
             "API_KEY belum disetel; endpoint prediksi berjalan dalam mode pengembangan tanpa autentikasi."
         )
     if is_gemini_configured():
-        logger.info("Layanan LLM Gemini aktif (model: %s).", get_gemini_model())
+        logger.info(
+            "Layanan LLM Gemini aktif (model utama: %s, fallback: %s).",
+            get_gemini_model(),
+            ", ".join(get_gemini_fallback_models()) or "-",
+        )
     else:
         logger.info("GEMINI_API_KEY belum disetel; endpoint /llm/advice dinonaktifkan.")
     app.state.netv2 = NetV2Classifier(NETV2_MODEL_PATH)
