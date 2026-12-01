@@ -13,6 +13,7 @@ class HistoryProvider extends ChangeNotifier {
 
   List<ClassificationResult> _items = [];
   bool _isLoading = false;
+  bool _hasLoaded = false;
   String _activeFilter = 'all';
   String? _errorMessage;
   bool _isSelectionMode = false;
@@ -50,15 +51,18 @@ class HistoryProvider extends ChangeNotifier {
   // ─── Actions ──────────────────────────────────────────────
 
   /// Load all history from the database.
-  Future<void> loadHistory() async {
-    _isLoading = true;
+  Future<void> loadHistory({bool showLoading = false}) async {
     _errorMessage = null;
-    notifyListeners();
+    if (showLoading || !_hasLoaded) {
+      _isLoading = true;
+      notifyListeners();
+    }
 
     final outcome = await _repository.getAll();
     if (outcome.failure != null) {
       _errorMessage = outcome.failure!.message;
     } else {
+      _hasLoaded = true;
       _items = outcome.results;
       final validIds = _items.map((e) => e.id).whereType<int>().toSet();
       _selectedIds.removeWhere((id) => !validIds.contains(id));

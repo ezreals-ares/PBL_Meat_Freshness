@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../app.dart';
 import 'theme/theme.dart';
 import 'home/home_screen.dart';
+import 'capture/capture_camera_service.dart';
 import 'capture/capture_screen.dart';
 import 'history/history_screen.dart';
 import 'providers/ftue_provider.dart';
@@ -13,7 +14,9 @@ import 'widgets/coach_mark_overlay.dart';
 import 'widgets/pressable_scale.dart';
 
 class ShellScreen extends StatefulWidget {
-  const ShellScreen({super.key});
+  final CaptureCameraService? captureCameraService;
+
+  const ShellScreen({super.key, this.captureCameraService});
 
   @override
   State<ShellScreen> createState() => _ShellScreenState();
@@ -276,34 +279,50 @@ class _ShellScreenState extends State<ShellScreen>
   @override
   Widget build(BuildContext context) {
     final allowTabFtue = _isRouteTop && _previousIndex == null;
+    // Pertahankan kamera tetap aktif saat tab Pindai masih tampil selama animasi keluar.
+    final isCaptureActive = _currentIndex == 1 || _previousIndex == 1;
+    final tabOrder = <int>[
+      for (var i = 0; i < 3; i++)
+        if (i != _currentIndex) i,
+      _currentIndex,
+    ];
 
     return Scaffold(
       backgroundColor: AppColors.bgCanvas,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          _buildTabLayer(0, _homeScreen),
-          _buildTabLayer(
-            1,
-            TickerMode(
-              enabled: _currentIndex == 1,
-              child: CaptureScreen(
-                isActive: _currentIndex == 1,
-                isFtueAllowed: allowTabFtue,
-              ),
+          for (final index in tabOrder)
+            _buildTabLayer(
+              index,
+              _buildTabContent(index, allowTabFtue, isCaptureActive),
             ),
-          ),
-          _buildTabLayer(
-            2,
-            HistoryScreen(
-              isActive: _currentIndex == 2,
-              isFtueAllowed: allowTabFtue,
-            ),
-          ),
         ],
       ),
       bottomNavigationBar: _buildBottomNav(),
     );
+  }
+
+  Widget _buildTabContent(int index, bool allowTabFtue, bool isCaptureActive) {
+    switch (index) {
+      case 0:
+        return _homeScreen;
+      case 1:
+        return TickerMode(
+          enabled: _currentIndex == 1,
+          child: CaptureScreen(
+            isActive: isCaptureActive,
+            isFtueAllowed: allowTabFtue && _currentIndex == 1,
+            cameraService: widget.captureCameraService,
+          ),
+        );
+      case 2:
+      default:
+        return HistoryScreen(
+          isActive: _currentIndex == 2,
+          isFtueAllowed: allowTabFtue && _currentIndex == 2,
+        );
+    }
   }
 
   Widget _buildTabLayer(int index, Widget child) {
@@ -312,6 +331,7 @@ class _ShellScreenState extends State<ShellScreen>
     final isVisible = isCurrent || isPrevious;
 
     return Offstage(
+      key: ValueKey<int>(index),
       offstage: !isVisible,
       child: IgnorePointer(
         ignoring: !isCurrent,
@@ -321,30 +341,20 @@ class _ShellScreenState extends State<ShellScreen>
             animation: _tabController,
             child: child,
             builder: (context, builtChild) {
-              if (isCurrent && _previousIndex == null) {
-                return builtChild!;
-              }
+              var opacity = 1.0;
+              var slideX = 0.0;
+              var scale = 1.0;
 
-              final t = _tabController.value;
-              final eased = Curves.easeOutCubic.transform(t);
-              final double opacity;
-              final double slideX;
-              final double scale;
-
-              if (isCurrent) {
-                opacity =
-                    const Interval(0.10, 1.0, curve: Curves.easeOutCubic)
-                        .transform(t);
-                slideX = (1.0 - eased) * 0.045 * _transitionDirection;
-                scale = 0.985 + (0.015 * eased);
-              } else if (isPrevious) {
-                opacity = 1.0 -
-                    const Interval(0.0, 0.70, curve: Curves.easeOut)
-                        .transform(t);
-                slideX = -eased * 0.035 * _transitionDirection;
-                scale = 1.0;
-              } else {
-                return builtChild!;
+              if (_previousIndex != null) {
+                final t = _tabController.value;
+                final eased = Curves.easeOutCubic.transform(t);
+                if (isCurrent) {
+                  opacity = eased;
+                  slideX = (1.0 - eased) * 0.045 * _transitionDirection;
+                  scale = 0.985 + (0.015 * eased);
+                } else if (isPrevious) {
+                  slideX = -eased * 0.035 * _transitionDirection;
+                }
               }
 
               return FractionalTranslation(
