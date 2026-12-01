@@ -523,6 +523,132 @@ class _PermissionRow extends StatelessWidget {
   }
 }
 
+/// Kartu pengaturan aktif/nonaktif FTUE (First Time User Experience / Coach Marks).
+class FtueSettingsCard extends StatelessWidget {
+  final bool isEnabled;
+  final ValueChanged<bool> onToggle;
+  final VoidCallback onReplayTour;
+
+  const FtueSettingsCard({
+    super.key,
+    required this.isEnabled,
+    required this.onToggle,
+    required this.onReplayTour,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.bgSurface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: AppColors.borderSubtle, width: 1),
+        boxShadow: [AppShadows.softCard()],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: isEnabled
+                      ? AppColors.accentSoft
+                      : AppColors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  Icons.tips_and_updates_rounded,
+                  size: 20,
+                  color:
+                      isEnabled ? AppColors.amberInk : AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Panduan Pengguna (FTUE)',
+                      style: AppTextStyles.labelMd.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isEnabled
+                          ? 'Tampilkan Coach Marks & tooltip panduan saat menggunakan fitur utama.'
+                          : 'Coach Marks & tooltip panduan sedang dinonaktifkan.',
+                      style: AppTextStyles.bodySm.copyWith(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Switch(
+                key: const Key('ftue_settings_switch'),
+                value: isEnabled,
+                activeThumbColor: Colors.white,
+                activeTrackColor: AppColors.primary,
+                onChanged: onToggle,
+              ),
+            ],
+          ),
+          if (isEnabled) ...[
+            const SizedBox(height: 12),
+            PressableScale(
+              onTap: onReplayTour,
+              child: Container(
+                key: const Key('ftue_replay_button'),
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.replay_rounded,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'ULANGI PANDUAN (COACH MARKS)',
+                        style: AppTextStyles.labelSm.copyWith(
+                          color: AppColors.primaryDark,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// Kartu panduan pengambilan foto akurat agar model AI bekerja optimal.
 class PhotoGuideCard extends StatelessWidget {
   const PhotoGuideCard({super.key});

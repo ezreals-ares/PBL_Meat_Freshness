@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meatfresh_ai/core/failures.dart';
 import 'package:meatfresh_ai/domain/models/classification_result.dart';
+import 'package:meatfresh_ai/domain/models/ftue_preferences.dart';
 import 'package:meatfresh_ai/domain/models/prediction_model_type.dart';
 import 'package:meatfresh_ai/domain/models/prediction_output.dart';
 import 'package:meatfresh_ai/domain/repositories/classification_repository.dart';
+import 'package:meatfresh_ai/domain/repositories/ftue_preferences_repository.dart';
 import 'package:meatfresh_ai/domain/repositories/image_storage_repository.dart';
 import 'package:meatfresh_ai/domain/repositories/meat_classifier_repository.dart';
 import 'package:meatfresh_ai/domain/repositories/server_health_repository.dart';
 import 'package:meatfresh_ai/domain/usecases/analyze_meat_usecase.dart';
+import 'package:meatfresh_ai/presentation/providers/ftue_provider.dart';
 import 'package:meatfresh_ai/presentation/providers/scan_provider.dart';
 import 'package:meatfresh_ai/presentation/settings/settings_screen.dart';
 import 'package:meatfresh_ai/presentation/theme/theme.dart';
@@ -63,9 +66,22 @@ class _FakeServerHealthRepository implements ServerHealthRepository {
   }
 }
 
+class _MemoryFtueRepository implements FtuePreferencesRepository {
+  FtuePreferences stored = const FtuePreferences();
+
+  @override
+  Future<FtuePreferences> load() async => stored;
+
+  @override
+  Future<void> save(FtuePreferences preferences) async {
+    stored = preferences;
+  }
+}
+
 Widget _buildTestApp({
   required ScanProvider scanProvider,
   required ServerHealthRepository healthRepo,
+  FtueProvider? ftueProvider,
   Future<({bool cameraGranted, bool galleryGranted})> Function()?
       loadPermissions,
   Future<bool> Function()? onRequestCameraPermission,
@@ -75,6 +91,8 @@ Widget _buildTestApp({
     providers: [
       ChangeNotifierProvider.value(value: scanProvider),
       Provider<ServerHealthRepository>.value(value: healthRepo),
+      if (ftueProvider != null)
+        ChangeNotifierProvider.value(value: ftueProvider),
     ],
     child: MaterialApp(
       theme: buildAppTheme(),
@@ -205,5 +223,79 @@ void main() {
     await tester.tap(find.text('BUKA PENGATURAN SISTEM'));
     await tester.pumpAndSettle();
     expect(openedSystemSettings, isTrue);
+  });
+
+  testWidgets('SettingsScreen mendukung aktif/nonaktif FTUE dan ulangi Coach Marks pada 360dp',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+    final scanProvider = _buildScanProvider();
+    final healthRepo = _FakeServerHealthRepository();
+    final ftueRepo = _MemoryFtueRepository()
+      ..stored = const FtuePreferences(
+        enabled: true,
+        homeTourCompleted: true,
+        scanTourCompleted: true,
+        historyTourCompleted: true,
+      );
+    final ftueProvider = FtueProvider(
+      repository: ftueRepo,
+      initialPreferences: ftueRepo.stored,
+      initiallyLoaded: true,
+    );
+
+    await tester.pumpWidget(
+      _buildTestApp(
+        scanProvider: scanProvider,
+        healthRepo: healthRepo,
+        ftueProvider: ftueProvider,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final switchFinder = find.byKey(const Key('ftue_settings_switch'));
+    await tester.ensureVisible(switchFinder);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Panduan Pengguna (FTUE)'), findsOneWidget);
+    expect(find.byKey(const Key('ftue_replay_button')), findsOneWidget);
+    expect(ftueProvider.isFtueEnabled, isTrue);
+    expect(tester.takeException(), isNull);
+
+    // Nonaktifkan FTUE
+    await tester.tap(switchFinder);
+    await tester.pumpAndSettle();
+    expect(ftueProvider.isFtueEnabled, isFalse);
+    expect(find.byKey(const Key('ftue_replay_button')), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    // Aktifkan kembali FTUE
+    await tester.tap(switchFinder);
+    await tester.pumpAndSettle();
+    expect(ftueProvider.isFtueEnabled, isTrue);
+    expect(ftueProvider.shouldShowHomeTour, isTrue);
+    expect(ftueProvider.shouldShowScanTour, isTrue);
+    expect(ftueProvider.shouldShowHistoryTour, isTrue);
+    expect(find.byKey(const Key('ftue_replay_button')), findsOneWidget);
+
+    // Selesaikan tour lagi lalu tekan tombol Ulangi Panduan
+    await ftueProvider.completeHomeTour();
+    await ftueProvider.completeScanTour();
+    await ftueProvider.completeHistoryTour();
+    expect(ftueProvider.shouldShowHomeTour, isFalse);
+    expect(ftueProvider.shouldShowScanTour, isFalse);
+    expect(ftueProvider.shouldShowHistoryTour, isFalse);
+
+    await tester.ensureVisible(find.byKey(const Key('ftue_replay_button')));
+    await tester.tap(find.byKey(const Key('ftue_replay_button')));
+    await tester.pumpAndSettle();
+
+    expect(ftueProvider.shouldShowHomeTour, isTrue);
+    expect(ftueProvider.shouldShowScanTour, isTrue);
+    expect(ftueProvider.shouldShowHistoryTour, isTrue);
+    expect(
+      find.text('Panduan Coach Marks siap ditampilkan kembali.'),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
   });
 }
