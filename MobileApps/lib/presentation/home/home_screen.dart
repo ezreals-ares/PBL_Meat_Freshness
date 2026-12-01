@@ -50,17 +50,11 @@ class HomeScreen extends StatelessWidget {
                         onStartCheck: () => onNavigateToTab?.call(1),
                       ),
                       const SizedBox(height: AppSpacing.lg),
-                      _buildSectionHeader(
-                        title: 'Aksi Cepat',
-                        badgeText: 'INSTAN',
-                      ),
+                      _buildSectionHeader(title: 'Aksi Cepat'),
                       const SizedBox(height: 12),
                       _buildQuickActions(context),
                       const SizedBox(height: AppSpacing.lg),
-                      _buildSectionHeader(
-                        title: 'Panduan & Keamanan',
-                        badgeText: 'TIPS',
-                      ),
+                      _buildSectionHeader(title: 'Panduan & Keamanan'),
                       const SizedBox(height: 12),
                       const StorageRecommendationCard(),
                       const SizedBox(height: 12),
@@ -145,37 +139,12 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildSectionHeader({
-    required String title,
-    required String badgeText,
-  }) {
-    return Row(
-      children: [
-        Flexible(
-          child: Text(
-            title,
-            style: AppTextStyles.headlineSm.copyWith(fontSize: 17),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: AppColors.primarySoft,
-            borderRadius: BorderRadius.circular(AppRadius.full),
-          ),
-          child: Text(
-            badgeText,
-            style: AppTextStyles.labelSm.copyWith(
-              color: AppColors.primaryDark,
-              fontSize: 10,
-              letterSpacing: 0.7,
-            ),
-          ),
-        ),
-      ],
+  Widget _buildSectionHeader({required String title}) {
+    return Text(
+      title,
+      style: AppTextStyles.headlineSm.copyWith(fontSize: 17),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
   }
 

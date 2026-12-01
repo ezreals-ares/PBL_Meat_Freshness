@@ -230,7 +230,6 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
                 ),
               ),
             ..._buildCornerBrackets(),
-            _buildTargetPill(),
             Positioned(
               top: 54,
               right: 14,
@@ -323,7 +322,6 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
               CustomPaint(painter: ScannerBackdropPainter()),
         ),
         ..._buildCornerBrackets(),
-        _buildTargetPill(),
       ],
     );
   }
@@ -334,7 +332,6 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
       children: [
         CustomPaint(painter: ScannerBackdropPainter()),
         ..._buildCornerBrackets(),
-        _buildTargetPill(),
         Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -384,7 +381,6 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
         CustomPaint(painter: ScannerBackdropPainter()),
         Container(color: Colors.black.withValues(alpha: 0.24)),
         ..._buildCornerBrackets(),
-        _buildTargetPill(),
         Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -470,7 +466,6 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
           child: CustomPaint(painter: ScannerBackdropPainter()),
         ),
         ..._buildCornerBrackets(),
-        _buildTargetPill(),
         Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -599,46 +594,6 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
       Positioned(bottom: 18, left: 18, child: _buildBracket(false, true)),
       Positioned(bottom: 18, right: 18, child: _buildBracket(false, false)),
     ];
-  }
-
-  Widget _buildTargetPill() {
-    return IgnorePointer(
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 14),
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 6,
-            ),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.94),
-              borderRadius: BorderRadius.circular(AppRadius.full),
-              boxShadow: [AppShadows.softSm()],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.gps_fixed_rounded,
-                  size: 15,
-                  color: AppColors.primary,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'TARGET: DAGING',
-                  style: AppTextStyles.labelSm.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _buildBracket(bool isTop, bool isLeft, {Key? key}) {

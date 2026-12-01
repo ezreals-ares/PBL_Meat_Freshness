@@ -178,8 +178,8 @@ void main() {
 
     expect(fakeCamera.initializeCount, 1);
     expect(find.byKey(const Key('fake_camera_preview')), findsOneWidget);
-    expect(find.text('KAMERA AKTIF'), findsOneWidget);
-    expect(find.text('TARGET: DAGING'), findsOneWidget);
+    expect(find.text('KAMERA AKTIF'), findsNothing);
+    expect(find.text('TARGET: DAGING'), findsNothing);
     expect(find.byKey(const Key('capture_flash_button')), findsOneWidget);
     expect(find.text('AMBIL FOTO'), findsOneWidget);
     expect(find.text('UNGGAH FOTO'), findsOneWidget);
@@ -447,7 +447,7 @@ void main() {
 
     expect(fakeCamera.initializeCount, 2);
     expect(find.byKey(const Key('fake_camera_preview')), findsOneWidget);
-    expect(find.text('KAMERA AKTIF'), findsOneWidget);
+    expect(find.text('KAMERA AKTIF'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

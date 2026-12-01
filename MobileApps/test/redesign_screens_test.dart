@@ -14,6 +14,7 @@ import 'package:meatfresh_ai/domain/repositories/classification_repository.dart'
 import 'package:meatfresh_ai/domain/repositories/llm_advice_repository.dart';
 import 'package:meatfresh_ai/domain/repositories/server_health_repository.dart';
 import 'package:meatfresh_ai/domain/usecases/analyze_meat_usecase.dart';
+import 'package:meatfresh_ai/presentation/capture/capture_camera_service.dart';
 import 'package:meatfresh_ai/presentation/capture/capture_screen.dart';
 import 'package:meatfresh_ai/presentation/home/home_screen.dart';
 import 'package:meatfresh_ai/presentation/preview/preview_screen.dart';
@@ -26,6 +27,10 @@ import 'package:meatfresh_ai/presentation/theme/theme.dart';
 import 'package:provider/provider.dart';
 
 class _StubClassificationRepository implements ClassificationRepository {
+  final Duration? readDelay;
+
+  _StubClassificationRepository({this.readDelay});
+
   @override
   Future<Failure?> delete(int id) async => null;
 
@@ -34,13 +39,70 @@ class _StubClassificationRepository implements ClassificationRepository {
 
   @override
   Future<({Failure? failure, List<ClassificationResult> results})>
-      getAll() async => (results: const <ClassificationResult>[], failure: null);
+      getAll() async {
+    if (readDelay != null) {
+      await Future<void>.delayed(readDelay!);
+    }
+    return (results: const <ClassificationResult>[], failure: null);
+  }
 
   @override
   Future<({Failure? failure, ClassificationResult? result})> save(
     ClassificationResult result,
   ) async =>
       (result: result, failure: null);
+}
+
+class _TrackingFakeCameraService implements CaptureCameraService {
+  int initializeCalls = 0;
+  int disposeCalls = 0;
+  bool _initialized = false;
+
+  @override
+  bool get isInitialized => _initialized;
+
+  @override
+  bool get isFlashOn => false;
+
+  @override
+  Future<CaptureCameraPermissionState> checkPermission() async =>
+      CaptureCameraPermissionState.granted;
+
+  @override
+  Future<CaptureCameraPermissionState> requestPermission() async =>
+      CaptureCameraPermissionState.granted;
+
+  @override
+  Future<bool> openSystemSettings() async => true;
+
+  @override
+  Future<void> initialize() async {
+    initializeCalls++;
+    _initialized = true;
+  }
+
+  @override
+  Widget buildPreview(BuildContext context) {
+    return const ColoredBox(
+      key: Key('fake_live_camera_preview'),
+      color: Colors.black,
+    );
+  }
+
+  @override
+  Future<String?> takePicture() async => null;
+
+  @override
+  Future<bool> toggleFlash() async => false;
+
+  @override
+  Future<void> setFocusPoint(Offset normalizedPoint) async {}
+
+  @override
+  Future<void> disposeController() async {
+    disposeCalls++;
+    _initialized = false;
+  }
 }
 
 ScanProvider _buildScanProvider() {
@@ -113,8 +175,9 @@ void main() {
     // Pindah ke tab PINDAI
     await tester.tap(find.text('PINDAI'));
     await tester.pump();
-    expect(find.text('ANALISIS VISUAL'), findsOneWidget);
-    expect(find.text('TARGET: DAGING'), findsOneWidget);
+    expect(find.text('AMBIL ATAU PILIH FOTO'), findsOneWidget);
+    expect(find.text('ANALISIS VISUAL'), findsNothing);
+    expect(find.text('TARGET: DAGING'), findsNothing);
     expect(find.text('AMBIL FOTO'), findsOneWidget);
     expect(find.text('UNGGAH FOTO'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -323,7 +386,8 @@ void main() {
     // sehingga kita majukan frame eksplisit melampaui durasi transisi tab (280ms/300ms).
     await tester.pump(const Duration(milliseconds: 150));
     await tester.pump(const Duration(milliseconds: 220));
-    expect(find.text('ANALISIS VISUAL'), findsOneWidget);
+    expect(find.text('AMBIL ATAU PILIH FOTO'), findsOneWidget);
+    expect(find.text('ANALISIS VISUAL'), findsNothing);
 
     await tester.tap(find.text('RIWAYAT').last);
     await tester.pump(const Duration(milliseconds: 120));
@@ -333,6 +397,70 @@ void main() {
     await tester.tap(find.text('BERANDA'));
     await tester.pumpAndSettle();
     expect(find.text('MEATFRESH AI'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'ShellScreen tidak me-remount CaptureScreen atau melepas kamera saat transisi Pindai ke Beranda dan Pindai ke Riwayat',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+    final fakeCamera = _TrackingFakeCameraService();
+    final repo = _StubClassificationRepository(
+      readDelay: const Duration(milliseconds: 50),
+    );
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => _buildScanProvider()),
+          ChangeNotifierProvider(
+            create: (_) => HistoryProvider(repository: repo),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: ShellScreen(captureCameraService: fakeCamera),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(fakeCamera.initializeCalls, 0);
+
+    // Beranda -> Pindai
+    await tester.tap(find.text('PINDAI'));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(fakeCamera.initializeCalls, 1);
+    expect(fakeCamera.disposeCalls, 0);
+    expect(find.byKey(const Key('fake_live_camera_preview')), findsOneWidget);
+
+    // Pindai -> Beranda: kamera tidak dilepas sebelum animasi keluar selesai
+    await tester.tap(find.text('BERANDA'));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(fakeCamera.disposeCalls, 0);
+
+    await tester.pumpAndSettle();
+    expect(fakeCamera.disposeCalls, 1);
+    expect(find.text('MEATFRESH AI'), findsOneWidget);
+
+    // Kembali ke Pindai -> Pindai ke Riwayat
+    await tester.tap(find.text('PINDAI'));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(fakeCamera.initializeCalls, 2);
+    expect(fakeCamera.disposeCalls, 1);
+
+    await tester.tap(find.text('RIWAYAT').last);
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(fakeCamera.disposeCalls, 1);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(fakeCamera.disposeCalls, 1);
+
+    await tester.pumpAndSettle();
+    expect(fakeCamera.disposeCalls, 2);
+    expect(find.text('RIWAYAT SCAN'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

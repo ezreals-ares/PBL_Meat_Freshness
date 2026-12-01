@@ -128,7 +128,8 @@ class _CaptureScreenState extends State<CaptureScreen>
     } else if (oldWidget.isActive && !widget.isActive) {
       _removeScanTourOverlay();
       unawaited(_deactivateCamera(clearFrozenCapture: true));
-    } else if (oldWidget.isFtueAllowed != widget.isFtueAllowed) {
+    }
+    if (oldWidget.isFtueAllowed != widget.isFtueAllowed) {
       _syncScanTourOverlay();
     }
   }
@@ -620,8 +621,6 @@ class _CaptureScreenState extends State<CaptureScreen>
   }
 
   Widget _buildCurvedHeader() {
-    final isLive = _cameraStatus == CaptureCameraStatus.ready;
-
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -645,84 +644,6 @@ class _CaptureScreenState extends State<CaptureScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              color: AppColors.accent,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'ANALISIS VISUAL',
-                            style: AppTextStyles.labelSm.copyWith(
-                              color: Colors.white,
-                              letterSpacing: 1.2,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (isLive)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.24),
-                          borderRadius: BorderRadius.circular(AppRadius.full),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.20),
-                            width: 1,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: const BoxDecoration(
-                                color: AppColors.statusFresh,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              'KAMERA AKTIF',
-                              style: AppTextStyles.labelSm.copyWith(
-                                color: Colors.white,
-                                fontSize: 10,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
