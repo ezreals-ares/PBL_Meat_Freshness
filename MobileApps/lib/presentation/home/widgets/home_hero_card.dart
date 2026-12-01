@@ -5,8 +5,13 @@ import '../../widgets/pressable_scale.dart';
 /// Hero banner Beranda dengan foto daging segar penuh dan gradasi merah daging.
 class HomeHeroCard extends StatelessWidget {
   final VoidCallback onStartCheck;
+  final GlobalKey? startCheckKey;
 
-  const HomeHeroCard({super.key, required this.onStartCheck});
+  const HomeHeroCard({
+    super.key,
+    required this.onStartCheck,
+    this.startCheckKey,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +148,10 @@ class HomeHeroCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  _MeatRedStartCta(onTap: onStartCheck),
+                  _MeatRedStartCta(
+                    ctaKey: startCheckKey,
+                    onTap: onStartCheck,
+                  ),
                 ],
               ),
             ),
@@ -156,8 +164,9 @@ class HomeHeroCard extends StatelessWidget {
 
 class _MeatRedStartCta extends StatelessWidget {
   final VoidCallback onTap;
+  final GlobalKey? ctaKey;
 
-  const _MeatRedStartCta({required this.onTap});
+  const _MeatRedStartCta({required this.onTap, this.ctaKey});
 
   @override
   Widget build(BuildContext context) {
@@ -165,6 +174,7 @@ class _MeatRedStartCta extends StatelessWidget {
       pressedScale: 0.98,
       onTap: onTap,
       child: Container(
+        key: ctaKey,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           gradient: const LinearGradient(

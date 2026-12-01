@@ -1,82 +1,154 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/theme.dart';
 import '../../widgets/pressable_scale.dart';
 
-/// Kartu tombol pemilihan sumber foto (Kamera / Galeri) pada CaptureScreen.
-class CaptureActionCard extends StatelessWidget {
-  final Color backgroundColor;
-  final Color iconBgColor;
-  final Color iconColor;
-  final Color labelColor;
-  final Color headlineColor;
-  final IconData icon;
+/// Tombol utama pengambilan foto (shutter) pada CaptureScreen.
+class CaptureShutterButton extends StatelessWidget {
+  final VoidCallback? onTap;
+  final bool isCapturing;
   final String label;
-  final String headline;
-  final bool hasGlow;
-  final VoidCallback onTap;
 
-  const CaptureActionCard({
+  const CaptureShutterButton({
     super.key,
-    required this.backgroundColor,
-    required this.iconBgColor,
-    required this.iconColor,
-    required this.labelColor,
-    required this.headlineColor,
-    required this.icon,
-    required this.label,
-    required this.headline,
-    required this.hasGlow,
     required this.onTap,
+    this.isCapturing = false,
+    this.label = 'AMBIL FOTO',
   });
 
   @override
   Widget build(BuildContext context) {
-    return PressableScale(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: hasGlow
-              ? null
-              : Border.all(color: AppColors.borderSubtle, width: 1),
-          boxShadow: [
-            hasGlow
-                ? AppShadows.glow(backgroundColor, alpha: 0.28)
-                : AppShadows.softSm(),
-          ],
+    final isDisabled = isCapturing || onTap == null;
+
+    return Semantics(
+      button: true,
+      enabled: !isDisabled,
+      label: isCapturing ? 'Sedang mengambil foto' : label,
+      child: IgnorePointer(
+        ignoring: isDisabled,
+        child: PressableScale(
+          pressedScale: 0.97,
+          mediumHaptic: true,
+          onTap: onTap ?? () {},
+          child: Container(
+            height: 54,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            decoration: BoxDecoration(
+              color: AppColors.primary,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              boxShadow: [AppShadows.glow(AppColors.primary, alpha: 0.28)],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: const BoxDecoration(
+                    color: AppColors.accent,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: isCapturing
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: AppColors.onAccent,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.photo_camera_rounded,
+                            size: 19,
+                            color: AppColors.onAccent,
+                          ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  isCapturing ? 'MENGAMBIL...' : label,
+                  style: AppTextStyles.labelLg.copyWith(
+                    fontSize: 15,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        child: Column(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
+      ),
+    );
+  }
+}
+
+/// Tombol sekunder ringkas untuk mengunggah foto daging dari galeri.
+class CompactGalleryButton extends StatelessWidget {
+  final VoidCallback? onTap;
+  final String label;
+
+  const CompactGalleryButton({
+    super.key,
+    required this.onTap,
+    this.label = 'UNGGAH FOTO',
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDisabled = onTap == null;
+
+    return Semantics(
+      button: true,
+      enabled: !isDisabled,
+      label: 'Unggah foto dari galeri',
+      child: IgnorePointer(
+        ignoring: isDisabled,
+        child: Opacity(
+          opacity: isDisabled ? 0.6 : 1.0,
+          child: PressableScale(
+            pressedScale: 0.96,
+            onTap: onTap ?? () {},
+            child: Container(
+              height: 38,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
-                color: iconBgColor,
-                shape: BoxShape.circle,
+                color: AppColors.bgSurface,
+                borderRadius: BorderRadius.circular(AppRadius.full),
+                border: Border.all(color: AppColors.borderDefault, width: 1),
+                boxShadow: [AppShadows.softSm()],
               ),
-              child: Icon(icon, size: 26, color: iconColor),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              label,
-              style: AppTextStyles.labelSm.copyWith(
-                color: labelColor,
-                letterSpacing: 1.2,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 22,
+                    height: 22,
+                    decoration: const BoxDecoration(
+                      color: AppColors.secondaryFixed,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.add_photo_alternate_rounded,
+                      size: 13,
+                      color: AppColors.secondaryDark,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    label,
+                    style: AppTextStyles.labelMd.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                      letterSpacing: 0.3,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              headline,
-              style: AppTextStyles.headlineSm.copyWith(
-                fontSize: 15.5,
-                color: headlineColor,
-                fontWeight: FontWeight.w800,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
+          ),
         ),
       ),
     );

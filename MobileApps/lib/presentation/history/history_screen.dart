@@ -1,27 +1,176 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../domain/models/classification_result.dart';
+import '../providers/ftue_provider.dart';
 import '../providers/history_provider.dart';
 import '../result/result_screen.dart';
 import '../theme/theme.dart';
+import '../widgets/coach_mark_overlay.dart';
 import '../widgets/pressable_scale.dart';
 import '../widgets/vector_illustrations.dart';
 import 'widgets/history_card.dart';
 
 class HistoryScreen extends StatefulWidget {
-  const HistoryScreen({super.key});
+  final bool isActive;
+  final bool isFtueAllowed;
+
+  const HistoryScreen({
+    super.key,
+    this.isActive = true,
+    this.isFtueAllowed = true,
+  });
 
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
+  final GlobalKey _filterChipsTourKey = GlobalKey();
+  final GlobalKey _historyContentTourKey = GlobalKey();
+  final GlobalKey _exportButtonTourKey = GlobalKey();
+
+  OverlayEntry? _historyTourOverlay;
+  bool _historyTourScheduled = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await context.read<HistoryProvider>().loadHistory();
+      if (mounted) {
+        _syncHistoryTourOverlay();
+      }
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    Provider.of<FtueProvider?>(context);
+    _syncHistoryTourOverlay();
+  }
+
+  @override
+  void didUpdateWidget(covariant HistoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActive != widget.isActive ||
+        oldWidget.isFtueAllowed != widget.isFtueAllowed) {
+      _syncHistoryTourOverlay();
+    }
+  }
+
+  @override
+  void dispose() {
+    _removeHistoryTourOverlay();
+    super.dispose();
+  }
+
+  void _removeHistoryTourOverlay() {
+    final entry = _historyTourOverlay;
+    _historyTourOverlay = null;
+    if (entry != null) {
+      try {
+        entry.remove();
+      } catch (_) {}
+    }
+  }
+
+  List<CoachMarkStep> _buildHistoryTourSteps({required bool hasItems}) {
+    return [
+      CoachMarkStep(
+        targetKey: _filterChipsTourKey,
+        title: 'Filter Status Daging',
+        description:
+            'Saring riwayat scan berdasarkan kondisi daging: Semua, Segar, Setengah Segar, atau Busuk.',
+        icon: Icons.filter_list_rounded,
+        borderRadius: AppRadius.full,
+      ),
+      CoachMarkStep(
+        targetKey: _historyContentTourKey,
+        title: hasItems ? 'Pilih & Hapus Riwayat' : 'Daftar Hasil Tersimpan',
+        description: hasItems
+            ? 'Gunakan tombol Pilih untuk menghapus beberapa catatan sekaligus, atau ketuk kartu riwayat untuk melihat detail.'
+            : 'Setiap hasil scan daging tersimpan otomatis di sini. Ketuk kartu hasil kapan saja untuk melihat detail & konsultasi AI.',
+        icon: hasItems ? Icons.checklist_rounded : Icons.receipt_long_rounded,
+        borderRadius: hasItems ? AppRadius.lg : AppRadius.xl,
+      ),
+      CoachMarkStep(
+        targetKey: _exportButtonTourKey,
+        title: 'Ringkasan & Ekspor Data',
+        description:
+            'Pantau total sampel daging yang sudah dianalisis dan gunakan tombol Ekspor untuk mengunduh laporan.',
+        icon: Icons.download_rounded,
+        borderRadius: AppRadius.full,
+      ),
+    ];
+  }
+
+  void _syncHistoryTourOverlay() {
+    final ftueProvider = Provider.of<FtueProvider?>(context, listen: false);
+    final historyProvider =
+        Provider.of<HistoryProvider?>(context, listen: false);
+    final isCurrentRoute = widget.isActive &&
+        widget.isFtueAllowed &&
+        (ModalRoute.of(context)?.isCurrent ?? true);
+    final canShow = ftueProvider != null &&
+        ftueProvider.shouldShowHistoryTour &&
+        isCurrentRoute &&
+        !(historyProvider?.isLoading ?? false);
+
+    if (!canShow) {
+      _historyTourScheduled = false;
+      if (!isCurrentRoute ||
+          ftueProvider == null ||
+          !ftueProvider.isFtueEnabled) {
+        _removeHistoryTourOverlay();
+      }
+      return;
+    }
+
+    if (_historyTourOverlay != null || _historyTourScheduled) return;
+    _historyTourScheduled = true;
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<HistoryProvider>().loadHistory();
+      _historyTourScheduled = false;
+      if (!mounted) return;
+      final latestFtue = Provider.of<FtueProvider?>(context, listen: false);
+      final latestHistory =
+          Provider.of<HistoryProvider?>(context, listen: false);
+      final currentRoute = widget.isActive &&
+          widget.isFtueAllowed &&
+          (ModalRoute.of(context)?.isCurrent ?? true);
+      if (latestFtue == null ||
+          !latestFtue.shouldShowHistoryTour ||
+          !currentRoute ||
+          (latestHistory?.isLoading ?? false) ||
+          _historyTourOverlay != null) {
+        return;
+      }
+      final overlay = Overlay.maybeOf(context);
+      if (overlay == null) return;
+
+      final steps = _buildHistoryTourSteps(
+        hasItems: latestHistory?.items.isNotEmpty ?? false,
+      );
+
+      final entry = OverlayEntry(
+        builder: (_) => CoachMarkOverlay(
+          steps: steps,
+          onComplete: () {
+            _removeHistoryTourOverlay();
+            unawaited(latestFtue.completeHistoryTour());
+          },
+          onSkip: () {
+            _removeHistoryTourOverlay();
+            unawaited(latestFtue.completeHistoryTour());
+          },
+        ),
+      );
+      _historyTourOverlay = entry;
+      overlay.insert(entry);
     });
   }
 
@@ -160,14 +309,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         children: [
                           _buildHeader(context, items.length),
                           const SizedBox(height: AppSpacing.md),
-                          _buildFilterChips(context, provider, items),
+                          KeyedSubtree(
+                            key: _filterChipsTourKey,
+                            child: _buildFilterChips(context, provider, items),
+                          ),
                           if (items.isNotEmpty) ...[
                             const SizedBox(height: 12),
-                            _buildSelectionActionBar(
-                              context,
-                              provider,
-                              items.length,
-                              filtered.isNotEmpty,
+                            KeyedSubtree(
+                              key: _historyContentTourKey,
+                              child: _buildSelectionActionBar(
+                                context,
+                                provider,
+                                items.length,
+                                filtered.isNotEmpty,
+                              ),
                             ),
                           ],
                           const SizedBox(height: AppSpacing.md),
@@ -207,7 +362,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         32,
                       ),
                       sliver: SliverToBoxAdapter(
-                        child: _buildEmptyState(context),
+                        child: items.isEmpty
+                            ? KeyedSubtree(
+                                key: _historyContentTourKey,
+                                child: _buildEmptyState(context),
+                              )
+                            : _buildEmptyState(context),
                       ),
                     )
                   else
@@ -235,12 +395,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                   }
                                   return;
                                 }
+                                _removeHistoryTourOverlay();
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
                                     builder: (_) => ResultScreen(result: item),
                                   ),
-                                );
+                                ).then((_) {
+                                  if (mounted) {
+                                    _syncHistoryTourOverlay();
+                                  }
+                                });
                               },
                               onLongPress: !provider.isSelectionMode &&
                                       item.id != null
@@ -296,40 +461,43 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ],
           ),
         ),
-        PressableScale(
-          pressedScale: 0.96,
-          onTap: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Fitur ekspor segera hadir')),
-            );
-          },
-          child: Container(
-            height: 42,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: AppColors.bgSurface,
-              borderRadius: BorderRadius.circular(AppRadius.full),
-              border: Border.all(color: AppColors.borderSubtle, width: 1),
-              boxShadow: [AppShadows.softSm()],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.download_rounded,
-                  size: 18,
-                  color: AppColors.primary,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'EKSPOR',
-                  style: AppTextStyles.labelSm.copyWith(
-                    color: AppColors.primaryDark,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
+        KeyedSubtree(
+          key: _exportButtonTourKey,
+          child: PressableScale(
+            pressedScale: 0.96,
+            onTap: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Fitur ekspor segera hadir')),
+              );
+            },
+            child: Container(
+              height: 42,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: AppColors.bgSurface,
+                borderRadius: BorderRadius.circular(AppRadius.full),
+                border: Border.all(color: AppColors.borderSubtle, width: 1),
+                boxShadow: [AppShadows.softSm()],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.download_rounded,
+                    size: 18,
+                    color: AppColors.primary,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 6),
+                  Text(
+                    'EKSPOR',
+                    style: AppTextStyles.labelSm.copyWith(
+                      color: AppColors.primaryDark,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

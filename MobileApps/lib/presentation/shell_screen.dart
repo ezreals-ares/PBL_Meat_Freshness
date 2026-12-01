@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../app.dart';
 import 'theme/theme.dart';
 import 'home/home_screen.dart';
 import 'capture/capture_screen.dart';
 import 'history/history_screen.dart';
+import 'providers/ftue_provider.dart';
 import 'providers/history_provider.dart';
+import 'widgets/coach_mark_overlay.dart';
 import 'widgets/pressable_scale.dart';
 
 class ShellScreen extends StatefulWidget {
@@ -16,25 +20,72 @@ class ShellScreen extends StatefulWidget {
 }
 
 class _ShellScreenState extends State<ShellScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, RouteAware {
   int _currentIndex = 0;
   int? _previousIndex;
   int _transitionDirection = 1;
+  bool _isRouteTop = true;
+  ModalRoute<void>? _subscribedRoute;
 
   static const int _historyTabIndex = 2;
   static const Duration _tabTransitionDuration = Duration(milliseconds: 280);
   static const Duration _navIndicatorDuration = Duration(milliseconds: 300);
 
   late final Widget _homeScreen;
-  static const Widget _captureScreen = CaptureScreen();
-  static const Widget _historyScreen = HistoryScreen();
+
+  final GlobalKey _homeStartCheckKey = GlobalKey();
+  final GlobalKey _homeSettingsKey = GlobalKey();
+  final GlobalKey _navScanKey = GlobalKey();
+  final GlobalKey _navHistoryKey = GlobalKey();
+
+  late final List<CoachMarkStep> _homeTourSteps;
+
+  OverlayEntry? _homeTourOverlay;
+  bool _homeTourScheduled = false;
 
   late final AnimationController _tabController;
 
   @override
   void initState() {
     super.initState();
-    _homeScreen = HomeScreen(onNavigateToTab: _onTabSelected);
+    _homeScreen = HomeScreen(
+      onNavigateToTab: _onTabSelected,
+      startCheckKey: _homeStartCheckKey,
+      settingsButtonKey: _homeSettingsKey,
+      onReturnedFromSettings: _handleReturnedFromSubRoute,
+    );
+    _homeTourSteps = [
+      CoachMarkStep(
+        targetKey: _homeStartCheckKey,
+        title: 'Mulai Pindai Kesegaran',
+        description:
+            'Ketuk tombol ini untuk langsung memotret daging dan menganalisis kesegarannya.',
+        icon: Icons.photo_camera_rounded,
+        borderRadius: AppRadius.md,
+      ),
+      CoachMarkStep(
+        targetKey: _navScanKey,
+        title: 'Tab Pindai Cepat',
+        description:
+            'Buka tab Pindai kapan saja untuk mengaktifkan kamera pemindai atau memilih foto dari galeri.',
+        icon: Icons.document_scanner_rounded,
+      ),
+      CoachMarkStep(
+        targetKey: _navHistoryKey,
+        title: 'Riwayat Hasil Scan',
+        description:
+            'Semua hasil analisis daging tersimpan otomatis di tab Riwayat agar mudah dicek ulang.',
+        icon: Icons.receipt_long_rounded,
+      ),
+      CoachMarkStep(
+        targetKey: _homeSettingsKey,
+        title: 'Pengaturan & Panduan',
+        description:
+            'Ubah model AI default, cek server, atau aktif/nonaktifkan panduan FTUE di sini.',
+        icon: Icons.settings_rounded,
+        borderRadius: AppRadius.full,
+      ),
+    ];
     _tabController = AnimationController(
       vsync: this,
       duration: _tabTransitionDuration,
@@ -42,14 +93,157 @@ class _ShellScreenState extends State<ShellScreen>
     )..addStatusListener((status) {
         if (status == AnimationStatus.completed && _previousIndex != null) {
           setState(() => _previousIndex = null);
+          if (_currentIndex == 0) {
+            _syncHomeTourOverlay();
+          }
         }
       });
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != null && route != _subscribedRoute) {
+      if (_subscribedRoute != null) {
+        _detachRouteAnimationListeners(_subscribedRoute!);
+        appRouteObserver.unsubscribe(this);
+      }
+      _subscribedRoute = route;
+      appRouteObserver.subscribe(this, route);
+      _attachRouteAnimationListeners(route);
+    }
+    Provider.of<FtueProvider?>(context);
+    _syncHomeTourOverlay();
+  }
+
+  void _attachRouteAnimationListeners(ModalRoute<void> route) {
+    route.animation?.addStatusListener(_handleRouteAnimationStatus);
+    route.secondaryAnimation?.addStatusListener(_handleRouteAnimationStatus);
+  }
+
+  void _detachRouteAnimationListeners(ModalRoute<void> route) {
+    route.animation?.removeStatusListener(_handleRouteAnimationStatus);
+    route.secondaryAnimation?.removeStatusListener(_handleRouteAnimationStatus);
+  }
+
+  void _handleRouteAnimationStatus(AnimationStatus status) {
+    if (!mounted) return;
+    if (_isRouteTransitionSettled) {
+      _syncHomeTourOverlay();
+    }
+  }
+
+  @override
+  void didPushNext() {
+    if (_isRouteTop) {
+      setState(() => _isRouteTop = false);
+    }
+    _removeHomeTourOverlay();
+  }
+
+  @override
+  void didPopNext() {
+    if (!_isRouteTop) {
+      setState(() => _isRouteTop = true);
+    }
+    _syncHomeTourOverlay();
+  }
+
+  void _handleReturnedFromSubRoute() {
+    if (!mounted) return;
+    if (!_isRouteTop) {
+      setState(() => _isRouteTop = true);
+    }
+    _syncHomeTourOverlay();
+  }
+
+  @override
   void dispose() {
+    if (_subscribedRoute != null) {
+      _detachRouteAnimationListeners(_subscribedRoute!);
+    }
+    appRouteObserver.unsubscribe(this);
+    _removeHomeTourOverlay();
     _tabController.dispose();
     super.dispose();
+  }
+
+  void _removeHomeTourOverlay() {
+    final entry = _homeTourOverlay;
+    _homeTourOverlay = null;
+    if (entry != null) {
+      try {
+        entry.remove();
+      } catch (_) {}
+    }
+  }
+
+  bool get _isRouteTransitionSettled {
+    final route = _subscribedRoute ?? ModalRoute.of(context);
+    if (route == null) return true;
+    final primary = route.animation;
+    final secondary = route.secondaryAnimation;
+    final primarySettled =
+        primary == null || primary.status == AnimationStatus.completed;
+    final secondarySettled =
+        secondary == null || secondary.status == AnimationStatus.dismissed;
+    return primarySettled && secondarySettled;
+  }
+
+  bool get _isCurrentRoute =>
+      _isRouteTop &&
+      (ModalRoute.of(context)?.isCurrent ?? true) &&
+      _isRouteTransitionSettled;
+
+  void _syncHomeTourOverlay() {
+    final ftueProvider = Provider.of<FtueProvider?>(context, listen: false);
+    final canShow = ftueProvider != null &&
+        ftueProvider.shouldShowHomeTour &&
+        _currentIndex == 0 &&
+        _previousIndex == null &&
+        _isCurrentRoute;
+
+    if (!canShow) {
+      _homeTourScheduled = false;
+      _removeHomeTourOverlay();
+      return;
+    }
+
+    if (_homeTourOverlay != null || _homeTourScheduled) return;
+    _homeTourScheduled = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _homeTourScheduled = false;
+      if (!mounted) return;
+      final latest = Provider.of<FtueProvider?>(context, listen: false);
+      if (latest == null ||
+          !latest.shouldShowHomeTour ||
+          _currentIndex != 0 ||
+          _previousIndex != null ||
+          !_isCurrentRoute ||
+          _homeTourOverlay != null) {
+        return;
+      }
+      final overlay = Overlay.maybeOf(context);
+      if (overlay == null) return;
+
+      final entry = OverlayEntry(
+        builder: (_) => CoachMarkOverlay(
+          steps: _homeTourSteps,
+          onComplete: () {
+            _removeHomeTourOverlay();
+            unawaited(latest.completeHomeTour());
+          },
+          onSkip: () {
+            _removeHomeTourOverlay();
+            unawaited(latest.completeHomeTour());
+          },
+        ),
+      );
+      _homeTourOverlay = entry;
+      overlay.insert(entry);
+    });
   }
 
   void _onTabSelected(int index) {
@@ -61,6 +255,9 @@ class _ShellScreenState extends State<ShellScreen>
     }
 
     HapticFeedback.selectionClick();
+    if (index != 0) {
+      _removeHomeTourOverlay();
+    }
     if (index == _historyTabIndex) {
       context.read<HistoryProvider>().loadHistory();
     }
@@ -71,10 +268,15 @@ class _ShellScreenState extends State<ShellScreen>
       _currentIndex = index;
     });
     _tabController.forward(from: 0.0);
+    if (index == 0) {
+      _syncHomeTourOverlay();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final allowTabFtue = _isRouteTop && _previousIndex == null;
+
     return Scaffold(
       backgroundColor: AppColors.bgCanvas,
       body: Stack(
@@ -85,10 +287,19 @@ class _ShellScreenState extends State<ShellScreen>
             1,
             TickerMode(
               enabled: _currentIndex == 1,
-              child: _captureScreen,
+              child: CaptureScreen(
+                isActive: _currentIndex == 1,
+                isFtueAllowed: allowTabFtue,
+              ),
             ),
           ),
-          _buildTabLayer(2, _historyScreen),
+          _buildTabLayer(
+            2,
+            HistoryScreen(
+              isActive: _currentIndex == 2,
+              isFtueAllowed: allowTabFtue,
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: _buildBottomNav(),
@@ -223,6 +434,7 @@ class _ShellScreenState extends State<ShellScreen>
                         const SizedBox(width: itemGap),
                         _buildNavItem(
                           index: 1,
+                          itemKey: _navScanKey,
                           icon: Icons.document_scanner_rounded,
                           inactiveIcon: Icons.document_scanner_outlined,
                           label: 'PINDAI',
@@ -231,6 +443,7 @@ class _ShellScreenState extends State<ShellScreen>
                         const SizedBox(width: itemGap),
                         _buildNavItem(
                           index: 2,
+                          itemKey: _navHistoryKey,
                           icon: Icons.receipt_long_rounded,
                           inactiveIcon: Icons.receipt_long_outlined,
                           label: 'RIWAYAT',
@@ -252,6 +465,7 @@ class _ShellScreenState extends State<ShellScreen>
     required IconData icon,
     required IconData inactiveIcon,
     required String label,
+    GlobalKey? itemKey,
     bool isCenterPrimary = false,
   }) {
     final isActive = _currentIndex == index;
@@ -265,6 +479,7 @@ class _ShellScreenState extends State<ShellScreen>
         enableHaptic: false,
         onTap: () => _onTabSelected(index),
         child: SizedBox(
+          key: itemKey,
           height: 56,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,

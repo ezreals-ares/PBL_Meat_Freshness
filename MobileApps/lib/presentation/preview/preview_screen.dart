@@ -47,62 +47,22 @@ class PreviewScreen extends StatelessWidget {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadius.xl),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Image.file(
-                          File(imagePath),
-                          fit: BoxFit.cover,
-                          width: double.infinity,
-                          cacheWidth: 1080,
-                          errorBuilder: (ctx, err, st) => Container(
-                            color: AppColors.surfaceContainer,
-                            child: const Center(
-                              child: Icon(
-                                Icons.broken_image_rounded,
-                                size: 56,
-                                color: AppColors.textTertiary,
-                              ),
-                            ),
+                    child: Image.file(
+                      File(imagePath),
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                      cacheWidth: 1080,
+                      errorBuilder: (ctx, err, st) => Container(
+                        color: AppColors.surfaceContainer,
+                        child: const Center(
+                          child: Icon(
+                            Icons.broken_image_rounded,
+                            size: 56,
+                            color: AppColors.textTertiary,
                           ),
                         ),
-                        // Frosted bottom photo guidance pill
-                        Positioned(
-                          left: 12,
-                          right: 12,
-                          bottom: 12,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color:
-                                  AppColors.textPrimary.withValues(alpha: 0.72),
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.auto_awesome_rounded,
-                                  size: 16,
-                                  color: AppColors.accent,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Pastikan daging terlihat jelas dan pencahayaan cukup.',
-                                    style: AppTextStyles.bodySm.copyWith(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

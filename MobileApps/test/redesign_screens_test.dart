@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meatfresh_ai/core/failures.dart';
@@ -144,6 +145,10 @@ void main() {
     expect(find.text('SVM'), findsOneWidget);
     expect(find.text('ANALISIS (NETV2)'), findsOneWidget);
     expect(find.text('PILIH FOTO LAIN'), findsOneWidget);
+    expect(
+      find.text('Pastikan daging terlihat jelas dan pencahayaan cukup.'),
+      findsNothing,
+    );
 
     await tester.tap(find.text('SVM'));
     await tester.pump();
@@ -249,6 +254,44 @@ void main() {
       ),
     );
     await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Tombol UNGGAH di HomeScreen langsung memilih galeri lalu ke PreviewScreen',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+    final fakePath =
+        '${Directory.systemTemp.path}/home_direct_upload_test.jpg';
+    File(fakePath).writeAsBytesSync([1, 2, 3]);
+    addTearDown(() {
+      final f = File(fakePath);
+      if (f.existsSync()) f.deleteSync();
+    });
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => _buildScanProvider()),
+          ChangeNotifierProvider(
+            create: (_) =>
+                HistoryProvider(repository: _StubClassificationRepository()),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: HomeScreen(
+            onPickGallery: () async => fakePath,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('UNGGAH'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PreviewScreen), findsOneWidget);
+    expect(find.text('PRATINJAU FOTO'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
