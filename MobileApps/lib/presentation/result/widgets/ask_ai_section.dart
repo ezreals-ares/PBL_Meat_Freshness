@@ -135,6 +135,7 @@ class AskAiCard extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => AskAiBottomSheet(
         result: result,
@@ -229,26 +230,22 @@ class _AskAiBottomSheetState extends State<AskAiBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.88;
     final isSpoiled = widget.result.result.toLowerCase().contains('spoil') ||
         widget.result.result.toLowerCase().contains('busuk');
 
     return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.88,
-      ),
+      constraints: BoxConstraints(maxHeight: maxHeight),
       decoration: const BoxDecoration(
         color: AppColors.bgSurface,
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadius.xl),
         ),
       ),
-      child: Padding(
-        padding: EdgeInsets.only(bottom: bottomInset),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
             // Handle bar
             const SizedBox(height: 10),
             Center(
@@ -353,9 +350,12 @@ class _AskAiBottomSheetState extends State<AskAiBottomSheet> {
 
             // Konten percakapan / saran AI
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                child: Column(
+              child: RepaintBoundary(
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (_lastQuestion != null) ...[
@@ -524,6 +524,7 @@ class _AskAiBottomSheetState extends State<AskAiBottomSheet> {
                   ],
                 ),
               ),
+              ),
             ),
 
             // Bar input pertanyaan di bawah
@@ -605,9 +606,21 @@ class _AskAiBottomSheetState extends State<AskAiBottomSheet> {
                 ],
               ),
             ),
+            const _KeyboardInsetSpacer(),
           ],
         ),
-      ),
     );
+  }
+}
+
+class _KeyboardInsetSpacer extends StatelessWidget {
+  const _KeyboardInsetSpacer();
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomPadding =
+        bottomInset > 0 ? 0.0 : MediaQuery.viewPaddingOf(context).bottom;
+    return SizedBox(height: bottomInset + bottomPadding);
   }
 }

@@ -26,6 +26,7 @@ class ResultScreen extends StatelessWidget {
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: AppColors.bgCanvas,
+        resizeToAvoidBottomInset: false,
         body: Column(
           children: [
             CurvedAppBar(
