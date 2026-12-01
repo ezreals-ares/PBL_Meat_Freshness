@@ -56,7 +56,8 @@ Hasil scan daging yang valid dan salinan gambarnya disimpan secara lokal menggun
 | `sqflite` | ^2.4.2 | Database SQLite lokal |
 | `path` | ^1.9.1 | Utilitas path file |
 | `path_provider` | ^2.1.5 | Akses direktori sistem (`Documents`, App Data) |
-| `image_picker` | ^1.1.2 | Ambil foto dari kamera / pilih dari galeri |
+| `image_picker` | ^1.1.2 | Ambil foto dari kamera cadangan / pilih dari galeri |
+| `camera` | ^0.12.1 | Live camera viewfinder langsung di halaman Pindai |
 | `permission_handler` | ^11.3.1 | Manajemen izin kamera & storage |
 | `google_fonts` | ^6.2.1 | Font SpaceGrotesk & PlusJakartaSans |
 | `intl` | ^0.19.0 | Format tanggal & waktu |
@@ -98,6 +99,7 @@ MobileApps/
 │   │   │   ├── model_type_codec.dart      ← Codec murni Dart ('netv2'/'svm' ↔ enum)
 │   │   │   └── prediction_response_model.dart ← Parsing JSON FastAPI + normalisasi label
 │   │   └── repositories/                  ← Implementasi kontrak domain (konversi Exception → Failure)
+│   │       ├── local_ftue_preferences_repository.dart ← Persistensi status FTUE (JSON lokal)
 │   │       ├── sqlite_classification_repository.dart  ← SqliteClassificationRepository
 │   │       ├── local_image_storage_repository.dart    ← LocalImageStorageRepository
 │   │       ├── remote_llm_advice_repository.dart      ← RemoteLlmAdviceRepository
@@ -107,11 +109,13 @@ MobileApps/
 │   ├── domain/                            ← Business logic & kontrak (100% murni Dart)
 │   │   ├── models/
 │   │   │   ├── classification_result.dart ← Entity utama hasil klasifikasi
+│   │   │   ├── ftue_preferences.dart      ← Entity preferensi panduan FTUE
 │   │   │   ├── llm_advice.dart            ← Entity rekomendasi AI Gemini
 │   │   │   ├── prediction_model_type.dart ← Enum pilihan model AI (netv2, svm)
 │   │   │   └── prediction_output.dart     ← Entity output prediksi dari classifier
 │   │   ├── repositories/                  ← Kontrak abstrak (mengembalikan Record + Failure)
 │   │   │   ├── classification_repository.dart
+│   │   │   ├── ftue_preferences_repository.dart
 │   │   │   ├── image_storage_repository.dart
 │   │   │   ├── llm_advice_repository.dart
 │   │   │   ├── meat_classifier_repository.dart
@@ -126,36 +130,42 @@ MobileApps/
 │       │   └── widgets/
 │       │       ├── home_hero_card.dart    ← Hero foto daging segar + CTA Mulai Cek
 │       │       └── home_section_cards.dart ← Kartu aksi cepat & rekomendasi penyimpanan
-│       ├── capture/
-│       │   ├── capture_screen.dart        ← Pengambilan foto & pemanggilan analisis AI
-│       │   └── widgets/
-│       │       ├── capture_action_card.dart ← Kartu tombol Kamera & Galeri
-│       │       └── capture_viewfinder.dart ← Viewfinder berdenyut & tips pengambilan foto
-│       ├── preview/
-│       │   └── preview_screen.dart        ← Pratinjau foto sebelum analisis
-│       ├── result/
-│       │   ├── result_screen.dart         ← Orkestrator tampilan hasil / penolakan non-daging
-│       │   └── widgets/                   ← Sub-widget hasil (Verdict, Confidence, Probabilities, Non-Meat, Preview, Tombol)
-│       │       ├── freshness_result_cards.dart
-│       │       ├── non_meat_rejection_view.dart
-│       │       ├── result_action_button.dart
-│       │       └── result_image_preview.dart
-│       ├── history/
-│       │   ├── history_screen.dart        ← Daftar riwayat SliverList, 4 filter status, & multi-select/hapus
-│       │   └── widgets/
-│       │       └── history_card.dart      ← Kartu riwayat dengan thumbnail cacheWidth & mode pilih
-│       ├── settings/
-│       │   ├── settings_screen.dart       ← Halaman Pengaturan (model default, status server, izin, panduan)
-│       │   └── widgets/
-│       │       └── settings_cards.dart    ← Kartu seksi Pengaturan (DefaultModel, ServerStatus, Permissions, Guide, About)
-│       ├── providers/                     ← State management
-│       │   ├── scan_provider.dart         ← State alur scan [DI via AnalyzeMeatUseCase]
-│       │   └── history_provider.dart      ← State halaman riwayat [DI via ClassificationRepository]
-│       ├── theme/                         ← Desain sistem & ekstensi UI
-│       │   ├── theme.dart                 ← Palet warna Fresh Meat Culinary & tema Material 3
-│       │   └── result_ui_ext.dart         ← Extension UI (statusColor, statusIcon, statusAdvice)
-│       └── widgets/                       ← Komponen UI reusable lintas screen
-│           ├── curved_app_bar.dart        ← Header burgundy melengkung (Preview & Result)
+│   │       ├── capture/
+│   │       │   ├── capture_camera_service.dart ← Abstraksi & kontrol live camera viewfinder
+│   │       │   ├── capture_screen.dart        ← Pengambilan foto live camera & galeri
+│   │       │   ├── scan_flow_helper.dart      ← Helper bersama alur galeri → pratinjau → analisis
+│   │       │   └── widgets/
+│   │       │       ├── capture_action_card.dart ← Kartu tombol Kamera & Galeri
+│   │       │       └── capture_viewfinder.dart ← Viewfinder live camera, flash, tap-to-focus
+│   │       ├── preview/
+│   │       │   └── preview_screen.dart        ← Pratinjau foto sebelum analisis
+│   │       ├── result/
+│   │       │   ├── result_screen.dart         ← Orkestrator tampilan hasil / penolakan non-daging
+│   │       │   └── widgets/                   ← Sub-widget hasil (Verdict, Confidence, Probabilities, Non-Meat, Preview, Tombol)
+│   │       │       ├── ai_markdown_text.dart  ← Renderer Markdown ringan untuk jawaban Gemini
+│   │       │       ├── ask_ai_section.dart    ← Kartu & bottom sheet Tanya AI Gemini
+│   │       │       ├── freshness_result_cards.dart
+│   │       │       ├── non_meat_rejection_view.dart
+│   │       │       ├── result_action_button.dart
+│   │       │       └── result_image_preview.dart
+│   │       ├── history/
+│   │       │   ├── history_screen.dart        ← Daftar riwayat SliverList, 4 filter status, & multi-select/hapus
+│   │       │   └── widgets/
+│   │       │       └── history_card.dart      ← Kartu riwayat dengan thumbnail cacheWidth & mode pilih
+│   │       ├── settings/
+│   │       │   ├── settings_screen.dart       ← Halaman Pengaturan (model default, status server, izin, FTUE, panduan)
+│   │       │   └── widgets/
+│   │       │       └── settings_cards.dart    ← Kartu seksi Pengaturan (DefaultModel, ServerStatus, Permissions, Ftue, Guide, About)
+│   │       ├── providers/                     ← State management
+│   │       │   ├── ftue_provider.dart         ← State panduan Coach Marks FTUE
+│   │       │   ├── scan_provider.dart         ← State alur scan [DI via AnalyzeMeatUseCase]
+│   │       │   └── history_provider.dart      ← State halaman riwayat [DI via ClassificationRepository]
+│   │       ├── theme/                         ← Desain sistem & ekstensi UI
+│   │       │   ├── theme.dart                 ← Palet warna Fresh Meat Culinary & tema Material 3
+│   │       │   └── result_ui_ext.dart         ← Extension UI (statusColor, statusIcon, statusAdvice)
+│   │       └── widgets/                       ← Komponen UI reusable lintas screen
+│   │           ├── coach_mark_overlay.dart    ← Overlay spotlight & tooltip FTUE Coach Marks
+│   │           ├── curved_app_bar.dart        ← Header burgundy melengkung (Preview & Result)
 │           ├── loading_overlay.dart       ← Overlay loading modern (`AppLoadingOverlay`)
 │           ├── pressable_scale.dart       ← Pembungkus tekan interaktif (`AnimatedScale` + haptic)
 │           ├── safety_notice_card.dart    ← Kartu catatan keamanan pangan reusable
@@ -167,12 +177,14 @@ MobileApps/
 │   ├── images/
 │   │   └── hero_fresh_meat.jpg            ← Foto hero daging segar untuk Beranda
 │   └── model/                             ← Direktori asset model
-├── test/                                  ← Unit & widget tests (74 test)
+├── test/                                  ← Unit & widget tests (99 test)
 │   ├── analyze_meat_usecase_test.dart
 │   ├── ask_ai_section_test.dart
+│   ├── capture_screen_test.dart
 │   ├── classification_model_test.dart
 │   ├── domain_models_test.dart
 │   ├── format_test.dart
+│   ├── ftue_coach_mark_test.dart
 │   ├── history_screen_test.dart
 │   ├── local_image_storage_repository_test.dart
 │   ├── prediction_response_model_test.dart
@@ -587,9 +599,11 @@ Terletak di `lib/presentation/widgets/`:
 - [x] **Tampilan detail probabilitas, info SVM fallback, & fullscreen preview** — `modelType`, `probabilities`, dan `segmentationFallback` disimpan di SQLite (v3, terindeks pada `created_at DESC`) dan ditampilkan di `ResultScreen` serta `HistoryScreen`; foto hasil pindai mendukung ketuk untuk *fullscreen pinch-to-zoom*
 - [x] **Menu Pengaturan & status koneksi server** — `SettingsScreen` menyediakan pilihan model default, cek `/health` server AI, status/permintaan izin kamera & galeri, panduan foto, serta info aplikasi & disclaimer
 - [x] **Multi-select & hapus massal riwayat** — `HistoryScreen` mendukung mode **PILIH / PILIH SEMUA**, **BATAL**, **HAPUS TERPILIH**, dan **HAPUS SEMUA**
-- [x] **Asisten AI Google AI Studio (Gemini)** — Endpoint `POST /llm/advice` (`FastAPI/llm_service.py`) terhubung melalui `RemoteLlmAdviceRepository` ke `AskAiCard`/`AskAiBottomSheet` di `ResultScreen` & `NonMeatRejectionView`
+- [x] **Asisten AI Google AI Studio (Gemini)** — Endpoint `POST /llm/advice` (`FastAPI/llm_service.py`) terhubung melalui `RemoteLlmAdviceRepository` ke `AskAiCard`/`AskAiBottomSheet` di `ResultScreen` & `NonMeatRejectionView`, lengkap dengan rendering Markdown (`AiMarkdownText`) dan animasi keyboard bottom sheet yang mulus
+- [x] **Live camera viewfinder & pintasan unggah Beranda** — `CaptureScreen` mengaktifkan pratinjau kamera langsung (`CaptureCameraService` + `camera`), tombol flash, tap-to-focus, dan tombol galeri ringkas; kartu **UNGGAH** di `HomeScreen` langsung membuka galeri lalu `PreviewScreen` via `scan_flow_helper.dart`
+- [x] **FTUE Coach Marks interaktif** — `CoachMarkOverlay` & `FtueProvider` memandu pengguna baru di Beranda (4 langkah), Pindai (3 langkah), dan Riwayat (3 langkah), disertai switch aktif/nonaktif dan tombol **Ulangi Panduan** di `SettingsScreen`
 - [x] **Validasi non-daging (Opsi C) & pembersihan *orphan image*** — `isMeat: false` ditolak di `ResultScreen` tanpa disimpan ke SQLite
-- [x] Unit & widget tests (`74/74` lulus) + E2E Appium (`AutomationTest/`, `4/4` spec lulus) + FastAPI unittest (`22/22` OK)
+- [x] Unit & widget tests (`99/99` lulus) + E2E Appium (`AutomationTest/`, `4/4` spec lulus) + FastAPI unittest (`22/22` OK)
 - [x] Verifikasi `flutter analyze` bersih (`No issues found!`)
 
 ### 🚧 Masih TODO
@@ -600,8 +614,6 @@ Terletak di `lib/presentation/widgets/`:
 - [ ] **Export riwayat** — fitur ekspor ke CSV atau PDF
 
 #### Prioritas Rendah
-- [ ] **Widget tests lanjutan** — test interaksi penuh alur kamera/galeri `CaptureScreen`
-- [ ] **Onboarding screen** — panduan penggunaan pertama kali
 - [ ] **Pengaturan lanjutan** — dark mode toggle, bahasa, ukuran font
 
 ---
@@ -644,4 +656,4 @@ Terletak di `lib/presentation/widgets/`:
 ---
 
 *Dokumentasi ini diperbarui berdasarkan analisis source code proyek MeatFresh AI (`MobileApps/` & `FastAPI/`).*
-*Versi: 1.4.0 (SettingsScreen + History Batch Select/Delete + Fullscreen Result Preview) | Flutter SDK: ^3.13.1 | Terakhir diperbarui: November 2026*
+*Versi: 1.5.0 (Live Camera Viewfinder + Direct Home Upload + FTUE Coach Marks) | Flutter SDK: ^3.13.1 | Terakhir diperbarui: Desember 2026*
