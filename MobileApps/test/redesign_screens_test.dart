@@ -494,4 +494,60 @@ void main() {
     expect(find.text('Preferensi Analisis AI'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      'Tombol PINDAI LAGI di ResultScreen kembali ke root dan memanggil onScanAgain',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+    var called = 0;
+
+    final sampleResult = ClassificationResult(
+      id: 42,
+      imagePath: '/nonexistent/sample.jpg',
+      meatType: 'Daging Sapi',
+      result: 'fresh',
+      confidence: 0.94,
+      createdAt: DateTime(2026, 11, 21, 10, 30),
+      modelType: PredictionModelType.svm,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: Builder(
+          builder: (ctx) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.push(
+                    ctx,
+                    MaterialPageRoute(
+                      builder: (_) => ResultScreen(
+                        result: sampleResult,
+                        onScanAgain: () => called++,
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('DETAIL'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('DETAIL'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ResultScreen), findsOneWidget);
+
+    await tester.ensureVisible(find.text('PINDAI LAGI'));
+    await tester.tap(find.text('PINDAI LAGI'));
+    await tester.pumpAndSettle();
+
+    expect(called, 1);
+    expect(find.byType(ResultScreen), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

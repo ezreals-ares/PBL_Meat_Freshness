@@ -15,8 +15,18 @@ import 'widgets/result_image_preview.dart';
 /// Layar Hasil — orkestrator tampilan hasil klasifikasi atau penolakan non-daging.
 class ResultScreen extends StatelessWidget {
   final ClassificationResult result;
+  final VoidCallback? onScanAgain;
 
-  const ResultScreen({super.key, required this.result});
+  const ResultScreen({
+    super.key,
+    required this.result,
+    this.onScanAgain,
+  });
+
+  void _handleScanAgain(BuildContext context) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    onScanAgain?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +65,10 @@ class ResultScreen extends StatelessWidget {
                   28,
                 ),
                 child: isNonMeat
-                    ? NonMeatRejectionView(result: result)
+                    ? NonMeatRejectionView(
+                        result: result,
+                        onScanAgain: () => _handleScanAgain(context),
+                      )
                     : _buildMeatResultContent(context),
               ),
             ),
@@ -111,7 +124,7 @@ class ResultScreen extends StatelessWidget {
                 color: AppColors.bgSurface,
                 textColor: AppColors.textPrimary,
                 outlined: true,
-                onTap: () => Navigator.pop(context),
+                onTap: () => _handleScanAgain(context),
               ),
             ),
             const SizedBox(width: 12),

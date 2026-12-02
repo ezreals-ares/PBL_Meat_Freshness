@@ -321,6 +321,7 @@ class _ShellScreenState extends State<ShellScreen>
         return HistoryScreen(
           isActive: _currentIndex == 2,
           isFtueAllowed: allowTabFtue && _currentIndex == 2,
+          onRequestScan: () => _onTabSelected(1),
         );
     }
   }

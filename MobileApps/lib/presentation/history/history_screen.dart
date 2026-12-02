@@ -15,11 +15,13 @@ import 'widgets/history_card.dart';
 class HistoryScreen extends StatefulWidget {
   final bool isActive;
   final bool isFtueAllowed;
+  final VoidCallback? onRequestScan;
 
   const HistoryScreen({
     super.key,
     this.isActive = true,
     this.isFtueAllowed = true,
+    this.onRequestScan,
   });
 
   @override
@@ -399,7 +401,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (_) => ResultScreen(result: item),
+                                    builder: (_) => ResultScreen(
+                                      result: item,
+                                      onScanAgain: widget.onRequestScan,
+                                    ),
                                   ),
                                 ).then((_) {
                                   if (mounted) {
