@@ -646,7 +646,7 @@ Terletak di `lib/presentation/widgets/`:
 ### 🟡 P2 — UX, Performa & Keandalan Lapangan
 
 - [x] **Izin kamera/galeri & status perangkat (`permission_handler`)** — `SettingsScreen` menampilkan status izin Kamera & Galeri/Foto beserta tombol minta izin & pintasan **BUKA PENGATURAN SISTEM** (`openAppSettings()`). *(Opsional lanjutan: tambahkan prompt serupa langsung di `CaptureScreen`.)*
-- [ ] **Navigasi Back & pintasan Beranda** — tambahkan `PopScope` di `ShellScreen` agar tombol Back di tab `PINDAI`/`RIWAYAT` kembali ke `BERANDA` dulu; bedakan pintasan `UNGGAH DARI GALERI` di `HomeScreen` dan beri aksi pada ikon perisai di AppBar.
+- [x] **Navigasi Back & pintasan Beranda** — `ShellScreen` kini dibungkus `PopScope(canPop: _currentIndex == 0)` sehingga tombol Back di tab `PINDAI`/`RIWAYAT` kembali ke `BERANDA` dulu sebelum keluar; kartu **UNGGAH** di `HomeScreen` langsung membuka galeri menuju `PreviewScreen`, dan ikon `Settings` di AppBar terhubung ke `SettingsScreen`.
 - [x] **Efisiensi animasi `CaptureScreen`** — `CaptureScreen` kini dibungkus `TickerMode(enabled: _currentIndex == 1, ...)` di `ShellScreen` sehingga `_pulseController` berhenti otomatis saat tab `PINDAI` tidak aktif.
 - [ ] **Resiliensi error & panduan pengguna** — tambahkan tombol `COBA LAGI` di `_buildErrorState` serta `RefreshIndicator` di `HistoryScreen`; tambahkan panduan pencahayaan (hindari lampu terlalu kuning hangat di mana akurasi SVM Lanjutan turun ke `60,98%`) serta input opsional `meat_type`.
 

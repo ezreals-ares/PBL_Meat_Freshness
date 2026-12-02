@@ -550,4 +550,49 @@ void main() {
     expect(find.byType(ResultScreen), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      'Tombol Back di tab PINDAI dan RIWAYAT pada ShellScreen kembali ke BERANDA terlebih dahulu',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => _buildScanProvider()),
+          ChangeNotifierProvider(
+            create: (_) =>
+                HistoryProvider(repository: _StubClassificationRepository()),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: const ShellScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Pindah ke tab PINDAI lalu tekan Back -> kembali ke BERANDA
+    await tester.tap(find.text('PINDAI'));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(find.text('AMBIL ATAU PILIH FOTO'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ShellScreen), findsOneWidget);
+    expect(find.text('MEATFRESH AI'), findsOneWidget);
+
+    // Pindah ke tab RIWAYAT lalu tekan Back -> kembali ke BERANDA
+    await tester.tap(find.text('RIWAYAT').last);
+    await tester.pumpAndSettle();
+    expect(find.text('RIWAYAT SCAN'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ShellScreen), findsOneWidget);
+    expect(find.text('MEATFRESH AI'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

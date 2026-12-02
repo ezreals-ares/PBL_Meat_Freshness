@@ -287,19 +287,27 @@ class _ShellScreenState extends State<ShellScreen>
       _currentIndex,
     ];
 
-    return Scaffold(
-      backgroundColor: AppColors.bgCanvas,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          for (final index in tabOrder)
-            _buildTabLayer(
-              index,
-              _buildTabContent(index, allowTabFtue, isCaptureActive),
-            ),
-        ],
+    return PopScope(
+      canPop: _currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _currentIndex != 0) {
+          _onTabSelected(0);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.bgCanvas,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            for (final index in tabOrder)
+              _buildTabLayer(
+                index,
+                _buildTabContent(index, allowTabFtue, isCaptureActive),
+              ),
+          ],
+        ),
+        bottomNavigationBar: _buildBottomNav(),
       ),
-      bottomNavigationBar: _buildBottomNav(),
     );
   }
 
