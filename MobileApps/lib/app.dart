@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'presentation/theme/theme.dart';
-import 'presentation/shell_screen.dart';
+import 'presentation/splash/splash_screen.dart';
 
 class MeatFreshApp extends StatelessWidget {
   const MeatFreshApp({super.key});
@@ -11,7 +11,7 @@ class MeatFreshApp extends StatelessWidget {
       title: 'MeatFresh AI',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
-      home: const ShellScreen(),
+      home: const SplashScreen(),
     );
   }
 }
