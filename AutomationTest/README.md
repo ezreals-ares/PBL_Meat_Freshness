@@ -15,7 +15,7 @@ AutomationTest/
     │   ├── BasePage.js             # Helper selector Android content-desc & Bottom Nav
     │   ├── HomePage.js             # Halaman Beranda (HomeScreen)
     │   ├── CapturePage.js          # Halaman Pindai (CaptureScreen)
-    │   ├── PreviewPage.js          # Halaman Pratinjau & Pemilih Model (PreviewScreen)
+    │   ├── PreviewPage.js          # Halaman Pratinjau Foto (PreviewScreen)
     │   └── HistoryPage.js          # Halaman Riwayat & Filter (HistoryScreen)
     └── specs/                      # Skenario uji E2E
         ├── home.e2e.js

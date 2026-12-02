@@ -1,6 +1,6 @@
 # 🥩 MeatFresh AI — Dokumentasi Proyek Lengkap
 
-> Aplikasi Flutter untuk **deteksi kesegaran daging** menggunakan kamera & API FastAPI (MobileNetV2 & SVM), dengan antarmuka **Modern Soft-Elevated (Fresh Meat Culinary)** dan arsitektur **Clean Architecture + SOLID**.
+> Aplikasi Flutter untuk **deteksi kesegaran daging** menggunakan kamera & API FastAPI (SVM / Support Vector Machine), dengan antarmuka **Modern Soft-Elevated (Fresh Meat Culinary)** dan arsitektur **Clean Architecture + SOLID**.
 
 ---
 
@@ -33,7 +33,7 @@
 
 ## 1. Gambaran Umum Aplikasi
 
-**MeatFresh AI** adalah aplikasi mobile berbasis Flutter yang membantu pengguna mendeteksi kesegaran daging secara visual menggunakan kamera atau galeri smartphone. Gambar dikirim ke backend **FastAPI** (`/predict/netv2` atau `/predict/svm`) untuk divalidasi dan diklasifikasikan ke dalam tiga kategori kesegaran (serta status penolakan jika objek bukan daging):
+**MeatFresh AI** adalah aplikasi mobile berbasis Flutter yang membantu pengguna mendeteksi kesegaran daging secara visual menggunakan kamera atau galeri smartphone. Gambar dikirim ke backend **FastAPI** (`/predict/svm`) untuk divalidasi dan diklasifikasikan ke dalam tiga kategori kesegaran (serta status penolakan jika objek bukan daging):
 
 | Label | Kode | Emoji | Warna |
 |-------|------|-------|-------|
@@ -86,7 +86,7 @@ MobileApps/
 │   │
 │   ├── data/                              ← Layer akses data (API, SQLite, Storage)
 │   │   ├── api/                           ← FastAPI + Dio
-│   │   │   ├── api_endpoints.dart         ← Base URL, endpoint /predict/netv2 & /predict/svm, timeout
+│   │   │   ├── api_endpoints.dart         ← Base URL, endpoint /predict/svm, timeout
 │   │   │   ├── dio_client.dart            ← Factory konfigurasi Dio (BaseOptions)
 │   │   │   └── meat_prediction_remote_datasource.dart  ← Upload multipart & mapping DioException
 │   │   ├── db/                            ← SQLite
@@ -97,7 +97,7 @@ MobileApps/
 │   │   ├── models/                        ← Mapper eksternal (JSON & SQLite)
 │   │   │   ├── classification_model.dart  ← Model SQLite + konversi toEntity()
 │   │   │   ├── llm_advice_model.dart      ← Parsing JSON /llm/advice (Gemini)
-│   │   │   ├── model_type_codec.dart      ← Codec murni Dart ('netv2'/'svm' ↔ enum)
+│   │   │   ├── model_type_codec.dart      ← Codec murni Dart ('svm' ↔ enum)
 │   │   │   └── prediction_response_model.dart ← Parsing JSON FastAPI + normalisasi label
 │   │   └── repositories/                  ← Implementasi kontrak domain (konversi Exception → Failure)
 │   │       ├── local_ftue_preferences_repository.dart ← Persistensi status FTUE (JSON lokal)
@@ -112,7 +112,7 @@ MobileApps/
 │   │   │   ├── classification_result.dart ← Entity utama hasil klasifikasi
 │   │   │   ├── ftue_preferences.dart      ← Entity preferensi panduan FTUE
 │   │   │   ├── llm_advice.dart            ← Entity rekomendasi AI Gemini
-│   │   │   ├── prediction_model_type.dart ← Enum pilihan model AI (netv2, svm)
+│   │   │   ├── prediction_model_type.dart ← Enum identitas model AI (svm)
 │   │   │   └── prediction_output.dart     ← Entity output prediksi dari classifier
 │   │   ├── repositories/                  ← Kontrak abstrak (mengembalikan Record + Failure)
 │   │   │   ├── classification_repository.dart
@@ -178,7 +178,7 @@ MobileApps/
 │   ├── images/
 │   │   └── hero_fresh_meat.jpg            ← Foto hero daging segar untuk Beranda
 │   └── model/                             ← Direktori asset model
-├── test/                                  ← Unit & widget tests (119 test)
+├── test/                                  ← Unit & widget tests (118 test)
 │   ├── analyze_meat_usecase_test.dart
 │   ├── ask_ai_section_test.dart
 │   ├── capture_screen_test.dart
@@ -189,6 +189,7 @@ MobileApps/
 │   ├── history_screen_test.dart
 │   ├── local_image_storage_repository_test.dart
 │   ├── prediction_response_model_test.dart
+│   ├── providers_race_test.dart
 │   ├── redesign_screens_test.dart
 │   ├── remote_meat_classifier_repository_test.dart
 │   ├── scan_cancel_flow_test.dart
@@ -319,7 +320,7 @@ Fungsi murni `formatScanTimestamp(DateTime dateTime)` menggunakan `DateFormat('d
 Konfigurasi terpusat untuk endpoint dan kredensial backend FastAPI dengan mode ketat melalui `--dart-define` / `--dart-define-from-file=env.json` (panduan lengkap di `BUILDGUIDE.md`, template di `env.example.json`):
 - `baseUrl`: `String.fromEnvironment('API_BASE_URL', defaultValue: '')` (wajib diisi; tidak ada URL *hardcode* di kode sumber)
 - `apiKey`: `String.fromEnvironment('API_KEY', defaultValue: '')` (dikirim via header `X-API-Key` bila terisi)
-- `predictNetV2`: `'/predict/netv2'`, `predictSvm`: `'/predict/svm'`, `health`: `'/health'`, `maxUploadBytes`: `10 * 1024 * 1024` (10MB, selaras dengan batas FastAPI)
+- `predictSvm`: `'/predict/svm'`, `llmAdvice`: `'/llm/advice'`, `health`: `'/health'`, `maxUploadBytes`: `10 * 1024 * 1024` (10MB, selaras dengan batas FastAPI)
 - `timeout`: `Duration(seconds: int.fromEnvironment('API_TIMEOUT_SECONDS', defaultValue: 30))`
 - `normalizeAndValidateBaseUrl(raw)`: menolak nilai kosong serta memvalidasi skema `http`/`https`, host non-kosong, dan normalisasi trailing slash.
 
@@ -365,7 +366,7 @@ Hierarki exception internal khusus Data Layer (`AppException`, `InferenceExcepti
 
 #### `lib/data/models/model_type_codec.dart`
 
-Codec murni Dart (`ModelTypeCodec.tryParse`, `ModelTypeCodec.encode`) yang memisahkan pemetaan string eksternal (`'netv2'`, `'svm'`) ↔ `PredictionModelType` agar `ClassificationModel` dan `PredictionResponseModel` tidak saling bergantung.
+Codec murni Dart (`ModelTypeCodec.tryParse`, `ModelTypeCodec.encode`) yang memisahkan pemetaan string eksternal (`'svm'`) ↔ `PredictionModelType` agar `ClassificationModel` dan `PredictionResponseModel` tidak saling bergantung (baris DB legacy `'netv2'` dipetakan aman sebagai `null`).
 
 #### `lib/data/models/classification_model.dart`
 
@@ -373,7 +374,7 @@ Codec murni Dart (`ModelTypeCodec.tryParse`, `ModelTypeCodec.encode`) yang memis
 
 #### `lib/data/models/prediction_response_model.dart`
 
-Model JSON response dari endpoint FastAPI (`/predict/netv2` dan `/predict/svm`). Memvalidasi keberadaan `label` (melempar `InferenceException` bila kosong), menormalisasi label `'half-fresh'` → `'half_fresh'`, memetakan string model (`'netv2'`/`'svm'`) lewat `ModelTypeCodec` / `parseModelType(...)`, membaca field validasi non-daging (`is_meat`, `reason`, `meat_coverage`), dan mengonversinya menjadi entity murni via `toEntity()`.
+Model JSON response dari endpoint FastAPI (`/predict/svm`). Memvalidasi keberadaan `label` (melempar `InferenceException` bila kosong), menormalisasi label `'half-fresh'` → `'half_fresh'`, memetakan string model (`'svm'`) lewat `ModelTypeCodec` / `parseModelType(...)`, membaca field validasi non-daging (`is_meat`, `reason`, `meat_coverage`), melakukan clamp `confidence` ke `0.0..1.0`, dan mengonversinya menjadi entity murni via `toEntity()`.
 
 ---
 
@@ -385,7 +386,7 @@ Model JSON response dari endpoint FastAPI (`/predict/netv2` dan `/predict/svm`).
 
 #### `lib/data/repositories/remote_meat_classifier_repository.dart`
 
-`RemoteMeatClassifierRepository` mengimplementasikan `MeatClassifierRepository`. Memetakan `PredictionModelType` secara *exhaustive* via `_endpointFor(modelType)` ke `ApiEndpoints.predictNetV2` / `ApiEndpoints.predictSvm`, mencatat error dengan `developer.log`, lalu menangkap `NetworkException` / `ImageProcessingException` / `AppException` menjadi `ServerFailure`, `NetworkFailure`, atau `LocalFailure`.
+`RemoteMeatClassifierRepository` mengimplementasikan `MeatClassifierRepository`. Memetakan `PredictionModelType.svm` secara *exhaustive* via `_endpointFor(modelType)` ke `ApiEndpoints.predictSvm`, mencatat error dengan `developer.log`, lalu menangkap `NetworkException` / `ImageProcessingException` / `AppException` menjadi `ServerFailure`, `NetworkFailure`, atau `LocalFailure`.
 
 #### `lib/data/repositories/remote_server_health_repository.dart`
 
@@ -405,7 +406,7 @@ Entity murni yang merepresentasikan satu hasil scan (`id`, `imagePath`, `meatTyp
 
 #### `lib/domain/models/prediction_model_type.dart`
 
-Enum identitas model bisnis `enum PredictionModelType { netv2, svm }` tanpa detail string/URL backend.
+Enum identitas model bisnis `enum PredictionModelType { svm }` tanpa detail string/URL backend.
 
 #### `lib/domain/models/prediction_output.dart`
 
@@ -432,7 +433,7 @@ Use case `AnalyzeMeatUseCase` (mendukung injeksi `clock` untuk pengujian determi
 
 #### `lib/presentation/providers/scan_provider.dart`
 
-Mengelola state alur pindai (`idle → imageSelected → processing → success / error`) serta pilihan model aktif (`selectedModel`, default `PredictionModelType.netv2`). Menerima `AnalyzeMeatUseCase` via constructor DI dan membaca `outcome.failure` tanpa `try-catch`.
+Mengelola state alur pindai (`idle → imageSelected → processing → success / error`) dengan model aktif **SVM** (`PredictionModelType.svm`) serta status pengecekan koneksi pra-analisis (`isCheckingConnection`, `isBusy`). Menerima `AnalyzeMeatUseCase` via constructor DI dan membaca `outcome.failure` tanpa `try-catch`.
 
 #### `lib/presentation/providers/history_provider.dart`
 
@@ -444,9 +445,9 @@ Mengelola state daftar riwayat (`items`, `filteredItems`, `activeFilter`, `isLoa
 
 - `lib/presentation/shell_screen.dart` — Bottom Navigation Bar 3 tab (**BERANDA**, **PINDAI**, **RIWAYAT**) dengan indikator pill bergeser halus (`AnimatedPositioned` + `AnimatedContainer` + `AnimatedSwitcher`), animasi transisi antar tab (`AnimationController` fade + slide + scale lembut), serta `TickerMode` untuk menghentikan animasi `CaptureScreen` saat tab tidak aktif; otomatis memanggil `HistoryProvider.loadHistory()` setiap kali tab **RIWAYAT** dipilih.
 - `lib/presentation/home/home_screen.dart` — Beranda dengan tombol **Pengaturan** di pojok kanan atas AppBar, hero foto daging segar (`hero_fresh_meat.jpg`) + gradasi merah daging, tombol **MULAI CEK**, aksi cepat (`PressableScale`), rekomendasi penyimpanan, dan `SafetyNoticeCard`.
-- `lib/presentation/settings/settings_screen.dart` — Halaman **PENGATURAN** (preferensi model AI default, tes koneksi `/health` server AI, status & permintaan izin kamera/galeri + buka pengaturan sistem, panduan foto akurat, tentang aplikasi, dan disclaimer).
+- `lib/presentation/settings/settings_screen.dart` — Halaman **PENGATURAN** (tes koneksi `/health` server AI, status & permintaan izin kamera/galeri + buka pengaturan sistem, panduan foto akurat, tentang aplikasi SVM, dan disclaimer).
 - `lib/presentation/capture/capture_screen.dart` — Header melengkung burgundy-ruby, viewfinder interaktif berdenyut, tips foto, pengambilan foto dari kamera/galeri, loading overlay `AppLoadingOverlay`, serta sinkronisasi `HistoryProvider.loadHistory()` saat hasil valid (`isMeat == true`).
-- `lib/presentation/preview/preview_screen.dart` — Menggunakan `CurvedAppBar` + *floating control sheet* pemilih model AI (`MOBILENET V2` / `SVM`).
+- `lib/presentation/preview/preview_screen.dart` — Menggunakan `CurvedAppBar` + *floating control sheet* dengan tombol **`ANALISIS DAGING`** (menampilkan *spinner* `'MEMERIKSA KONEKSI...'` saat pre-check `/health`) dan **`PILIH FOTO LAIN`**.
 - `lib/presentation/result/result_screen.dart` — Orkestrator halaman hasil yang memisahkan sub-widget di `result/widgets/` (`VerdictCard`, `AskAiCard`/`AskAiBottomSheet` asisten **Google AI Studio Gemini**, `ConfidenceCard`, `ProbabilitiesCard`, `ResultImagePreview` dengan *fullscreen pinch-to-zoom* saat gambar diketuk, `NonMeatRejectionView`, `ResultActionButton`) serta memakai `CurvedAppBar` dan `SafetyNoticeCard`.
 - `lib/presentation/history/history_screen.dart` — Menggunakan `CustomScrollView` + `SliverList.builder` (*lazy-loading*) dengan `HistoryCard` di `history/widgets/`, 4 chip filter status (**SEMUA**, **SEGAR**, **SETENGAH SEGAR**, **BUSUK**), tombol `HAPUS SEMUA` di mode normal, serta bar seleksi **PILIH SEMUA**, **BATAL**, dan **HAPUS TERPILIH** di mode pilih.
 - `lib/presentation/theme/theme.dart` — Palet `AppColors`, `AppShadows`, `AppRadius`, `AppSpacing`, `AppTextStyles`, dan `buildAppTheme()`.
@@ -469,16 +470,16 @@ Terletak di `lib/presentation/widgets/`:
 ### 🧪 Tests
 
 - `test/ask_ai_section_test.dart` — Widget test `AskAiCard` & `AskAiBottomSheet` (konsultasi Gemini AI, pertanyaan lanjutan, `safetyWarning`, error & `Coba Lagi` pada `360dp`).
-- `test/analyze_meat_usecase_test.dart` — Menguji alur *classify-first* (`netv2` & `svm`), `clock` deterministik, `NetworkFailure` & penolakan `non_meat` tanpa menyentuh storage/SQLite, `ValidationFailure`, pembersihan gambar saat `save()` DB gagal, serta *null guard* tanpa `!`.
+- `test/analyze_meat_usecase_test.dart` — Menguji alur *classify-first* SVM, `clock` deterministik, `NetworkFailure` & penolakan `non_meat` tanpa menyentuh storage/SQLite, `ValidationFailure`, pembersihan gambar saat `save()` DB gagal, rollback pembatalan, serta *null guard* tanpa `!`.
 - `test/domain_models_test.dart` — Menguji `ClassificationResult` & `PredictionOutput` (`displayName`, `isNonMeat`, `isLowConfidence`, clamping `confidencePercent`, dan *value equality*).
-- `test/classification_model_test.dart` — Menguji serialisasi `toMap`/`fromMap`/`toEntity` SQLite, kompatibilitas baris v1, `fromEntity` (`isMeat`/`rejectionReason`), dan ketahanan terhadap JSON/tanggal/model korup.
-- `test/prediction_response_model_test.dart` — Menguji parsing JSON FastAPI (`/predict/netv2` & `/predict/svm`), normalisasi `'half-fresh'` → `'half_fresh'`, `segmentation_fallback`, penolakan `is_meat: false`, error saat `label` kosong, serta ketahanan terhadap tipe field tak terduga.
+- `test/classification_model_test.dart` — Menguji serialisasi `toMap`/`fromMap`/`toEntity` SQLite, kompatibilitas baris v1 dan baris legacy `'netv2'`, `fromEntity` (`isMeat`/`rejectionReason`), dan ketahanan terhadap JSON/tanggal/model korup.
+- `test/prediction_response_model_test.dart` — Menguji parsing JSON FastAPI (`/predict/svm`), normalisasi `'half-fresh'` → `'half_fresh'`, `segmentation_fallback`, penolakan `is_meat: false`, error saat `label` kosong, serta ketahanan terhadap tipe field tak terduga.
 - `test/remote_meat_classifier_repository_test.dart` — Menguji request multipart `Dio`, normalisasi `baseUrl`, header `X-API-Key`, validasi `timeout <= 0`, *fail-fast* file hilang/0-byte/>10MB, HTTP `401`/`403`/`413`/`429`/`500` (detail spasi kosong), timeout/`SocketException`, respons `non_meat`, serta `RemoteServerHealthRepository.checkHealth()` menggunakan fake `HttpClientAdapter`.
 - `test/local_image_storage_repository_test.dart` — Menguji penyalinan ekstensi (`.png`/default `.jpg`), penamaan unik beruntun tanpa bentrokan, `LocalFailure` saat file sumber hilang, dan `deleteScanImage`.
 - `test/sqlite_classification_repository_test.dart` — Menguji `save`/`getAll`/`delete`/`deleteAll`, pemetaan error DAO ke `LocalFailure`, pembersihan gambar saat hapus (termasuk deduplikasi `image_path`), serta guard agar gambar tidak terhapus bila `delete` 0 baris atau DB gagal.
 - `test/history_screen_test.dart` — Widget regression test kartu `half_fresh`, 4 chip status filter, mode pilih (`PILIH` / `PILIH SEMUA`), hapus terpilih, dan `HAPUS SEMUA` pada layar sempit `360dp`.
 - `test/providers_race_test.dart` — Unit test race condition & proteksi state pada `HistoryProvider` (`List.unmodifiable`, reset `errorMessage`, hapus per-ID tanpa `deleteAll`, pembatalan `loadHistory()` usang), `ScanProvider` (batal saat `selectImage()`, null outcome -> `ScanState.error`), dan `FtueProvider` (`load()` vs mutasi pengguna).
-- `test/settings_screen_test.dart` — Widget test `SettingsScreen` untuk pemilih model AI default, tes koneksi `/health` server, manajemen status/permintaan izin perangkat, dan bagian tentang aplikasi.
+- `test/settings_screen_test.dart` — Widget test `SettingsScreen` untuk tes koneksi `/health` server, manajemen status/permintaan izin perangkat, serta panduan & tentang aplikasi.
 - `test/redesign_screens_test.dart` — Widget test layar `HomeScreen` (termasuk navigasi ke `SettingsScreen`), `ShellScreen` (termasuk transisi antar tab), `CaptureScreen`, `PreviewScreen`, dan `ResultScreen` pada viewport `360dp`.
 - `test/format_test.dart` — Menguji fungsi murni `formatScanTimestamp`.
 - `test/widget_test.dart` — Smoke test rendering `MeatFreshApp` dengan wiring DI.
@@ -505,15 +506,15 @@ Terletak di `lib/presentation/widgets/`:
       │                           ┌──────────────────────┐
       │                           │ Tampilkan foto       │
       │                           │ [PILIH FOTO LAIN] ◄──┤ kembali
-      │                           │ [ANALISIS]           │
+      │                           │ [ANALISIS DAGING]    │
       │                           └──────┬───────────────┘
-      │                                  │ tap ANALISIS
+      │                                  │ tap ANALISIS DAGING
       │                                  ▼
       │                    ScanProvider.analyzeImage()
       │                    → AnalyzeMeatUseCase.call()
       │                    ┌──────────────────────────────────────────┐
       │                    │ 1. RemoteMeatClassifierRepository        │
-      │                    │    (Dio POST /predict/netv2 | /svm)      │
+      │                    │    (Dio POST /predict/svm)              │
       │                    │ 2. Validasi output.isNonMeat             │
       │                    └──────────────┬───────────────────────────┘
       │                                   │
@@ -550,7 +551,7 @@ Terletak di `lib/presentation/widgets/`:
 | `result` | `TEXT` | `NOT NULL` | Kode hasil: `fresh`, `half_fresh`, `spoiled` |
 | `confidence` | `REAL` | `NOT NULL` | Confidence score: 0.0 – 1.0 |
 | `created_at` | `TEXT` | `NOT NULL` | Timestamp ISO 8601 |
-| `model_used` | `TEXT` | — | Model AI yang dipakai (`netv2` atau `svm`) |
+| `model_used` | `TEXT` | — | Model AI yang dipakai (`svm`; baris lama `netv2` kompatibel dibaca) |
 | `probabilities_json` | `TEXT` | — | JSON distribusi probabilitas tiap kelas |
 | `segmentation_fallback` | `INTEGER` | — | Flag fallback segmentasi SVM (`0` / `1` / `null`) |
 
@@ -575,7 +576,7 @@ Terletak di `lib/presentation/widgets/`:
 
 | Aspek | ❌ Sebelum Refactor | ✅ Sesudah Refactor |
 |-------|---------------------|---------------------|
-| **Klasifikasi AI** | Mock acak lokal di `TfliteService` (di-`new` langsung oleh `ScanProvider`). | Terhubung ke FastAPI (`/predict/netv2` & `/predict/svm`) via **`Dio`** di `lib/data/api/`. `TfliteService` dihapus. |
+| **Klasifikasi AI** | Mock acak lokal di `TfliteService` (di-`new` langsung oleh `ScanProvider`). | Terhubung penuh ke FastAPI (`/predict/svm`) via **`Dio`** di `lib/data/api/`. `TfliteService` & MobileNetV2 dihapus. |
 | **Domain Entity & Model** | `ClassificationResult` mengimpor Flutter (`Color`, `IconData`) serta memiliki `toMap()`/`fromMap()`. | Entity murni Dart di `domain/models/`; mapper SQLite & JSON terpisah di `data/models/` (`ClassificationModel`, `PredictionResponseModel`). |
 | **Error Handling** | Exception dilempar sampai `ScanProvider`/`HistoryProvider` dan ditangani `try-catch`. | Menggunakan `sealed class Failure` + record `({..., Failure? failure})`. Exception hanya internal `lib/data/errors/`. |
 | **Sterilitas `core/` & `presentation/`** | `theme.dart`, `result_ui_ext.dart`, `app_exceptions.dart` ada di `core/`; `DateFormat` dipanggil langsung di `HistoryScreen`. | `core/` 100% murni Dart (`constants`, `failures`, `format`); tema & widgets di `presentation/`; `DateFormat` dipindah ke `core/format.dart`. |
@@ -593,20 +594,20 @@ Terletak di `lib/presentation/widgets/`:
 
 ### ✅ Sudah Selesai
 - [x] Refactor Clean Architecture (Domain, Data, Presentation, Core) & prinsip SOLID
-- [x] Integrasi endpoint FastAPI `/predict/netv2` dan `/predict/svm` menggunakan `dio` di `lib/data/api/`
+- [x] Integrasi endpoint FastAPI `/predict/svm` (full migrasi SVM) menggunakan `dio` di `lib/data/api/`
 - [x] Error handling berbasis `Failure` + record (`NetworkFailure`, `ServerFailure`, `LocalFailure`, `ValidationFailure`)
 - [x] Use case bisnis `AnalyzeMeatUseCase` & injeksi dependensi terpusat di `main.dart`
 - [x] Database SQLite lokal (`meatfresh.db`) & sinkronisasi otomatis daftar riwayat setelah scan
 - [x] Sistem desain **Fresh Meat Culinary** & seluruh 6 layar UI (Home, Capture, Preview, Result, History, Settings)
-- [x] **UI pemilih model (`netv2` vs `svm`)** — pilihan model di `PreviewScreen` dan **Preferensi Default** di `SettingsScreen` terhubung ke `ScanProvider.selectModel(...)`
+- [x] **Migrasi penuh ke model SVM** — MobileNetV2 (`netv2` / `/predict/netv2`) dihapus menyeluruh di `MobileApps/`, `FastAPI/`, dan `AutomationTest/`; UI Pratinjau & Pengaturan disederhanakan ke alur langsung SVM (`ANALISIS DAGING`)
 - [x] **Tampilan detail probabilitas, info SVM fallback, & fullscreen preview** — `modelType`, `probabilities`, dan `segmentationFallback` disimpan di SQLite (v3, terindeks pada `created_at DESC`) dan ditampilkan di `ResultScreen` serta `HistoryScreen`; foto hasil pindai mendukung ketuk untuk *fullscreen pinch-to-zoom*
-- [x] **Menu Pengaturan & status koneksi server** — `SettingsScreen` menyediakan pilihan model default, cek `/health` server AI, status/permintaan izin kamera & galeri, panduan foto, serta info aplikasi & disclaimer
+- [x] **Menu Pengaturan & status koneksi server** — `SettingsScreen` menyediakan cek `/health` server AI, status/permintaan izin kamera & galeri, panduan foto, serta info aplikasi SVM & disclaimer
 - [x] **Multi-select & hapus massal riwayat** — `HistoryScreen` mendukung mode **PILIH / PILIH SEMUA**, **BATAL**, **HAPUS TERPILIH**, dan **HAPUS SEMUA**
 - [x] **Asisten AI Google AI Studio (Gemini)** — Endpoint `POST /llm/advice` (`FastAPI/llm_service.py`) terhubung melalui `RemoteLlmAdviceRepository` ke `AskAiCard`/`AskAiBottomSheet` di `ResultScreen` & `NonMeatRejectionView`, lengkap dengan rendering Markdown (`AiMarkdownText`) dan animasi keyboard bottom sheet yang mulus
 - [x] **Live camera viewfinder & pintasan unggah Beranda** — `CaptureScreen` mengaktifkan pratinjau kamera langsung (`CaptureCameraService` + `camera`), tombol flash, tap-to-focus, dan tombol galeri ringkas; kartu **UNGGAH** di `HomeScreen` langsung membuka galeri lalu `PreviewScreen` via `scan_flow_helper.dart`
 - [x] **FTUE Coach Marks interaktif** — `CoachMarkOverlay` & `FtueProvider` memandu pengguna baru di Beranda (4 langkah), Pindai (3 langkah), dan Riwayat (3 langkah), disertai switch aktif/nonaktif dan tombol **Ulangi Panduan** di `SettingsScreen`
 - [x] **Validasi non-daging (Opsi C) & pembersihan *orphan image*** — `isMeat: false` ditolak di `ResultScreen` tanpa disimpan ke SQLite
-- [x] Unit & widget tests (`119/119` lulus) + E2E Appium (`AutomationTest/`, `4/4` spec lulus) + FastAPI unittest (`22/22` OK)
+- [x] Unit & widget tests (`118/118` lulus) + E2E Appium (`AutomationTest/`, `4/4` spec lulus) + FastAPI `py_compile` (`OK`)
 - [x] Verifikasi `flutter analyze` bersih (`No issues found!`)
 
 ### 🚧 Masih TODO
@@ -631,7 +632,7 @@ Terletak di `lib/presentation/widgets/`:
 |---|--------|--------|------------------------|
 | 1 | ~~**Belum ada validasi objek non-daging**~~ — **✅ Selesai (Opsi C — Heuristik).** `FastAPI/` menambahkan `meat_validator.py` (cek cakupan segmentasi daging minimal & ambang *confidence*/entropi) serta field `is_meat` & `reason`. `MobileApps/` menolak penyimpanan SQLite, membersihkan *orphan file* lewat `deleteScanImage()`, dan menampilkan kartu penolakan khusus di `ResultScreen`. | `FastAPI/meat_validator.py`, `FastAPI/main.py`, `lib/domain/usecases/analyze_meat_usecase.dart`, `lib/presentation/result/result_screen.dart` | *(Opsional lanjutan)* Tambahkan model biner `meat` vs `non_meat` (*two-stage gatekeeper*) di `FastAPI/` untuk akurasi penolakan lebih tinggi pada objek berwarna menyerupai daging. |
 | 2 | ~~**URL backend di-hardcode ke host sementara tanpa autentikasi**~~ — **✅ Selesai.** URL *hardcode* dihapus total (`API_BASE_URL` memakai mode ketat `defaultValue: ''`). Konfigurasi kini wajib disuntikkan via `--dart-define` / `--dart-define-from-file=env.json` (`env.example.json`, panduan di `BUILDGUIDE.md`), divalidasi di `DioClient`, mengirim `X-API-Key`, serta memetakan HTTP `401`/`403`/`429`. Backend `FastAPI/` dilengkapi autentikasi `X-API-Key` & *sliding-window rate limiter*. | `lib/data/api/api_endpoints.dart`, `dio_client.dart`, `meat_prediction_remote_datasource.dart`, `BUILDGUIDE.md`, `FastAPI/security.py`, `FastAPI/main.py` | Terapkan `--dart-define-from-file=env.json` saat build rilis sesuai `BUILDGUIDE.md` dengan domain HTTPS permanen, `API_KEY` rahasia, dan `REQUIRE_API_KEY=true`. |
-| 3 | **Default model aktif masih `netv2`, bukan `svm`, & belum persisten** — user yang langsung menekan `ANALISIS` tanpa memilih model akan memakai MobileNetV2, dan pilihan model default di `SettingsScreen` hilang saat aplikasi dibuka ulang. | `lib/presentation/providers/scan_provider.dart` (`_selectedModel`), `lib/presentation/settings/settings_screen.dart` | Ubah default ke `PredictionModelType.svm` dan simpan preferensi model default secara lokal. |
+| 3 | ~~**Default model aktif masih `netv2`, bukan `svm`, & belum persisten**~~ — **✅ Selesai (Migrasi Penuh SVM).** Aplikasi kini memakai **SVM** sepenuhnya: MobileNetV2 (`netv2`, `/predict/netv2`, `.tflite`, `ai-edge-litert`, dan pemilih model UI di `PreviewScreen`/`SettingsScreen`) dihapus dari `MobileApps/`, `FastAPI/`, dan `AutomationTest/`, sambil menjaga kompatibilitas baca baris SQLite lama. | `lib/domain/models/prediction_model_type.dart`, `lib/presentation/providers/scan_provider.dart`, `lib/presentation/preview/preview_screen.dart`, `lib/presentation/settings/settings_screen.dart`, `FastAPI/main.py` | Semua pindai otomatis memakai SVM (`/predict/svm`). |
 | 4 | **Konfigurasi release Android masih template bawaan & belum ada fallback error startup** — `namespace` masih `com.example.flutter_application_1`, build `release` memakai `debug` keystore, ikon launcher masih bawaan Flutter, serta `DioClient.create()` di `main.dart` belum dibungkus `try/catch` bila `API_BASE_URL` kosong. | `android/app/build.gradle.kts`, `android/app/src/main/res/mipmap-*`, `lib/main.dart` | Selaraskan `namespace`, siapkan *release keystore* resmi, pasang ikon aplikasi MeatFresh AI, dan tampilkan layar error konfigurasi yang aman jika `DioClient.create()` gagal. |
 
 ### 🟠 P1 — Bug Fungsional & Kebocoran Storage
