@@ -1,3 +1,4 @@
+import '../../core/cancellation.dart';
 import '../../core/constants.dart';
 import '../../core/failures.dart';
 import '../models/classification_result.dart';
@@ -31,6 +32,7 @@ class AnalyzeMeatUseCase {
   Future<({ClassificationResult? result, Failure? failure})> call({
     required String sourceImagePath,
     required PredictionModelType modelType,
+    CancellationSignal? cancellation,
   }) async {
     final trimmedSource = sourceImagePath.trim();
     if (trimmedSource.isEmpty) {
@@ -44,7 +46,11 @@ class AnalyzeMeatUseCase {
     final prediction = await _classifierRepository.classify(
       imagePath: trimmedSource,
       modelType: modelType,
+      cancellation: cancellation,
     );
+    if (cancellation?.isCancelled ?? false) {
+      return (result: null, failure: const CancelledFailure());
+    }
     final output = prediction.output;
     if (prediction.failure != null || output == null) {
       return (
@@ -84,6 +90,10 @@ class AnalyzeMeatUseCase {
         failure: stored.failure ??
             const LocalFailure('Gagal memperoleh lokasi gambar tersimpan.'),
       );
+    }
+    if (cancellation?.isCancelled ?? false) {
+      await _imageStorageRepository.deleteScanImage(storedPath);
+      return (result: null, failure: const CancelledFailure());
     }
 
     // 4. Simpan riwayat ke SQLite; bersihkan file salinan jika save gagal

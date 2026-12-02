@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meatfresh_ai/core/cancellation.dart';
 import 'package:meatfresh_ai/core/failures.dart';
 import 'package:meatfresh_ai/domain/models/classification_result.dart';
 import 'package:meatfresh_ai/domain/models/ftue_preferences.dart';
@@ -32,6 +33,7 @@ class _DummyClassifier implements MeatClassifierRepository {
   Future<({Failure? failure, PredictionOutput? output})> classify({
     required String imagePath,
     required PredictionModelType modelType,
+    CancellationSignal? cancellation,
   }) async =>
       (output: null, failure: const NetworkFailure('offline'));
 }

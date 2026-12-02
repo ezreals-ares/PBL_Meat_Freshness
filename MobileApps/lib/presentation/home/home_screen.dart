@@ -154,7 +154,11 @@ class HomeScreen extends StatelessWidget {
           ? await onPickGallery!()
           : await pickMeatImageFromGallery();
       if (path != null && context.mounted) {
-        await openMeatPreviewAndAnalyze(context, path);
+        await openMeatPreviewAndAnalyze(
+          context,
+          path,
+          onScanAgain: () => onNavigateToTab?.call(1),
+        );
       }
     } catch (_) {
       if (context.mounted) {

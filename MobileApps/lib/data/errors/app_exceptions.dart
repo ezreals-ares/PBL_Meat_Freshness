@@ -37,3 +37,8 @@ class NetworkException extends AppException {
 class ImageProcessingException extends AppException {
   const ImageProcessingException(super.message, [super.originalError]);
 }
+
+/// Request HTTP dibatalkan oleh pengguna.
+class RequestCancelledException extends AppException {
+  const RequestCancelledException([super.message = 'Analisis dibatalkan.']);
+}

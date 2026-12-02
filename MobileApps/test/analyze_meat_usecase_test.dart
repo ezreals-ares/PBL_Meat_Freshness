@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meatfresh_ai/core/cancellation.dart';
 import 'package:meatfresh_ai/core/constants.dart';
 import 'package:meatfresh_ai/core/failures.dart';
 import 'package:meatfresh_ai/domain/models/classification_result.dart';
@@ -45,6 +46,7 @@ class _FakeMeatClassifierRepository implements MeatClassifierRepository {
   Future<({PredictionOutput? output, Failure? failure})> classify({
     required String imagePath,
     required PredictionModelType modelType,
+    CancellationSignal? cancellation,
   }) async {
     lastImagePath = imagePath;
     lastRequestedModel = modelType;
@@ -270,6 +272,28 @@ void main() {
     expect(outcome.result, isNull);
     expect(outcome.failure, isA<LocalFailure>());
     expect(fakeImageStorage.saveCalls, 1);
+    expect(fakeClassificationRepo.lastSaved, isNull);
+  });
+
+  test(
+      'AnalyzeMeatUseCase mengembalikan CancelledFailure tanpa menulis storage/DB bila dibatalkan setelah klasifikasi',
+      () async {
+    fakeClassifier.nextOutput = const PredictionOutput(
+      label: 'fresh',
+      confidence: 0.95,
+      modelType: PredictionModelType.netv2,
+    );
+    final signal = CancellationSignal()..cancel();
+
+    final outcome = await useCase(
+      sourceImagePath: '/tmp/camera.jpg',
+      modelType: PredictionModelType.netv2,
+      cancellation: signal,
+    );
+
+    expect(outcome.result, isNull);
+    expect(outcome.failure, isA<CancelledFailure>());
+    expect(fakeImageStorage.saveCalls, 0);
     expect(fakeClassificationRepo.lastSaved, isNull);
   });
 }

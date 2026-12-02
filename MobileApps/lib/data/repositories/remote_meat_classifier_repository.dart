@@ -1,6 +1,7 @@
 import 'dart:developer' as developer;
 
 import '../errors/app_exceptions.dart';
+import '../../core/cancellation.dart';
 import '../../core/failures.dart';
 import '../../domain/models/prediction_model_type.dart';
 import '../../domain/models/prediction_output.dart';
@@ -32,13 +33,17 @@ class RemoteMeatClassifierRepository implements MeatClassifierRepository {
   Future<({PredictionOutput? output, Failure? failure})> classify({
     required String imagePath,
     required PredictionModelType modelType,
+    CancellationSignal? cancellation,
   }) async {
     try {
       final model = await _remoteDataSource.predict(
         endpointPath: _endpointFor(modelType),
         imagePath: imagePath,
+        cancellation: cancellation,
       );
       return (output: model.toEntity(), failure: null);
+    } on RequestCancelledException {
+      return (output: null, failure: const CancelledFailure());
     } on NetworkException catch (e, stackTrace) {
       developer.log(
         'Kegagalan jaringan/HTTP saat klasifikasi',

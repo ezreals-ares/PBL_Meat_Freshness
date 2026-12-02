@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 
+import '../../core/cancellation.dart';
 import '../errors/app_exceptions.dart';
 import '../models/llm_advice_model.dart';
 import '../models/prediction_response_model.dart';
@@ -12,6 +13,7 @@ abstract class MeatPredictionRemoteDataSource {
   Future<PredictionResponseModel> predict({
     required String endpointPath,
     required String imagePath,
+    CancellationSignal? cancellation,
   });
 
   /// Cek ketersediaan layanan backend lewat endpoint `/health`.
@@ -40,8 +42,13 @@ class MeatPredictionRemoteDataSourceImpl
   Future<PredictionResponseModel> predict({
     required String endpointPath,
     required String imagePath,
+    CancellationSignal? cancellation,
   }) async {
     try {
+      if (cancellation?.isCancelled ?? false) {
+        throw const RequestCancelledException();
+      }
+
       final file = File(imagePath);
       if (!await file.exists()) {
         throw const ImageProcessingException('File gambar tidak ditemukan.');
@@ -57,6 +64,13 @@ class MeatPredictionRemoteDataSourceImpl
         );
       }
 
+      final cancelToken = CancelToken();
+      cancellation?.whenCancelled.then((_) {
+        if (!cancelToken.isCancelled) {
+          cancelToken.cancel('Dibatalkan pengguna');
+        }
+      });
+
       final formData = FormData.fromMap({
         'file': await MultipartFile.fromFile(imagePath),
       });
@@ -64,6 +78,7 @@ class MeatPredictionRemoteDataSourceImpl
       final response = await _dio.post<dynamic>(
         endpointPath,
         data: formData,
+        cancelToken: cancelToken,
       );
 
       final data = response.data;
@@ -77,6 +92,9 @@ class MeatPredictionRemoteDataSourceImpl
     } on FileSystemException catch (e) {
       throw ImageProcessingException('Gagal membaca file gambar lokal.', e);
     } on DioException catch (e) {
+      if (e.type == DioExceptionType.cancel || CancelToken.isCancel(e)) {
+        throw const RequestCancelledException();
+      }
       throw _mapDioException(e);
     } catch (e) {
       throw InferenceException(

@@ -23,9 +23,16 @@ class PreviewScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final scanProvider = context.watch<ScanProvider>();
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
+    return PopScope(
+      canPop: !scanProvider.isProcessing,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && scanProvider.isProcessing) {
+          scanProvider.cancelAnalysis();
+        }
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
         backgroundColor: AppColors.bgCanvas,
         body: Column(
           children: [
@@ -114,6 +121,7 @@ class PreviewScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

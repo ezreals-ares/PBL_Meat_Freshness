@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../core/cancellation.dart';
+import '../../core/failures.dart';
 import '../../domain/models/classification_result.dart';
 import '../../domain/models/prediction_model_type.dart';
 import '../../domain/usecases/analyze_meat_usecase.dart';
@@ -23,10 +25,12 @@ class ScanProvider extends ChangeNotifier {
   PredictionModelType _selectedModel = PredictionModelType.netv2;
   ClassificationResult? _currentResult;
   String? _errorMessage;
+  CancellationSignal? _activeCancellation;
 
   // ─── Getters ──────────────────────────────────────────────
 
   ScanState get scanState => _scanState;
+  bool get isProcessing => _scanState == ScanState.processing;
   String? get selectedImagePath => _selectedImagePath;
   PredictionModelType get selectedModel => _selectedModel;
   ClassificationResult? get currentResult => _currentResult;
@@ -61,6 +65,10 @@ class ScanProvider extends ChangeNotifier {
   Future<void> analyzeImage() async {
     if (_selectedImagePath == null) return;
 
+    _activeCancellation?.cancel();
+    final signal = CancellationSignal();
+    _activeCancellation = signal;
+
     _scanState = ScanState.processing;
     _errorMessage = null;
     notifyListeners();
@@ -68,9 +76,20 @@ class ScanProvider extends ChangeNotifier {
     final outcome = await _analyzeMeatUseCase(
       sourceImagePath: _selectedImagePath!,
       modelType: _selectedModel,
+      cancellation: signal,
     );
 
-    if (outcome.failure != null) {
+    if (!identical(_activeCancellation, signal) || signal.isCancelled) {
+      return;
+    }
+
+    _activeCancellation = null;
+
+    if (outcome.failure is CancelledFailure) {
+      _scanState =
+          _selectedImagePath != null ? ScanState.imageSelected : ScanState.idle;
+      _errorMessage = null;
+    } else if (outcome.failure != null) {
       _errorMessage = outcome.failure!.message;
       _scanState = ScanState.error;
     } else {
@@ -81,8 +100,21 @@ class ScanProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Batalkan analisis yang sedang berjalan (tombol BATALKAN / tombol Back).
+  void cancelAnalysis() {
+    if (_scanState != ScanState.processing) return;
+    _activeCancellation?.cancel();
+    _activeCancellation = null;
+    _scanState =
+        _selectedImagePath != null ? ScanState.imageSelected : ScanState.idle;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
   /// Full reset back to idle state.
   void reset() {
+    _activeCancellation?.cancel();
+    _activeCancellation = null;
     _selectedImagePath = null;
     _currentResult = null;
     _scanState = ScanState.idle;

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meatfresh_ai/core/cancellation.dart';
 import 'package:meatfresh_ai/core/failures.dart';
 import 'package:meatfresh_ai/data/api/api_endpoints.dart';
 import 'package:meatfresh_ai/data/api/dio_client.dart';
@@ -652,5 +653,33 @@ void main() {
         await repoTimeout.getAdvice(label: 'fresh', confidence: 0.9);
     expect(outTimeout.advice, isNull);
     expect(outTimeout.failure, isA<NetworkFailure>());
+  });
+
+  test(
+      'RemoteMeatClassifierRepository mengembalikan CancelledFailure saat request dibatalkan',
+      () async {
+    final adapter = _FakeHttpClientAdapter((options) {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.cancel,
+      );
+    });
+    final dio = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = adapter;
+    final repo = RemoteMeatClassifierRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio),
+    );
+    final signal = CancellationSignal();
+
+    final future = repo.classify(
+      imagePath: tempImage.path,
+      modelType: PredictionModelType.netv2,
+      cancellation: signal,
+    );
+    signal.cancel();
+
+    final outcome = await future;
+    expect(outcome.output, isNull);
+    expect(outcome.failure, isA<CancelledFailure>());
   });
 }

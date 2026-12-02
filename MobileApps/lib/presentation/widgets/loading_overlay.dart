@@ -4,23 +4,32 @@ import '../theme/theme.dart';
 /// Indikator loading modern dengan kartu putih melayang & aksen ruby/amber.
 class AppLoadingOverlay extends StatelessWidget {
   final String text;
+  final VoidCallback? onCancel;
 
-  const AppLoadingOverlay({super.key, this.text = 'MENGANALISIS GAMBAR...'});
+  const AppLoadingOverlay({
+    super.key,
+    this.text = 'MENGANALISIS GAMBAR...',
+    this.onCancel,
+  });
 
   // ─── Overlay management ───────────────────────────────────
   static OverlayEntry? _overlayEntry;
+
+  /// Apakah loading overlay sedang tampil.
+  static bool get isShowing => _overlayEntry != null;
 
   /// Tampilkan loading overlay di atas layar aktif.
   static void show(
     BuildContext context, {
     String text = 'MENGANALISIS GAMBAR...',
+    VoidCallback? onCancel,
   }) {
     if (_overlayEntry != null) return;
     _overlayEntry = OverlayEntry(
       builder: (_) => Positioned.fill(
         child: Material(
           color: Colors.transparent,
-          child: AppLoadingOverlay(text: text),
+          child: AppLoadingOverlay(text: text, onCancel: onCancel),
         ),
       ),
     );
@@ -88,6 +97,19 @@ class AppLoadingOverlay extends StatelessWidget {
               ),
               textAlign: TextAlign.center,
             ),
+            if (onCancel != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              TextButton.icon(
+                key: const Key('loading_overlay_cancel_button'),
+                onPressed: onCancel,
+                icon: const Icon(Icons.close_rounded, size: 18),
+                label: const Text('BATALKAN'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  textStyle: AppTextStyles.labelLg,
+                ),
+              ),
+            ],
           ],
         ),
       ),

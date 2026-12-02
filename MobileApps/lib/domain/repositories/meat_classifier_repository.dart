@@ -1,3 +1,4 @@
+import '../../core/cancellation.dart';
 import '../../core/failures.dart';
 import '../models/prediction_model_type.dart';
 import '../models/prediction_output.dart';
@@ -12,5 +13,6 @@ abstract interface class MeatClassifierRepository {
   Future<({PredictionOutput? output, Failure? failure})> classify({
     required String imagePath,
     required PredictionModelType modelType,
+    CancellationSignal? cancellation,
   });
 }
