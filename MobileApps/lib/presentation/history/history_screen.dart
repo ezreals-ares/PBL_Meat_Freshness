@@ -1,15 +1,13 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../../core/format.dart';
-import '../theme/theme.dart';
-import '../theme/result_ui_ext.dart';
 import '../../domain/models/classification_result.dart';
-import '../widgets/neo_badge.dart';
-import '../widgets/vector_illustrations.dart';
 import '../providers/history_provider.dart';
 import '../result/result_screen.dart';
+import '../theme/theme.dart';
+import '../widgets/pressable_scale.dart';
+import '../widgets/vector_illustrations.dart';
+import 'widgets/history_card.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -19,20 +17,12 @@ class HistoryScreen extends StatefulWidget {
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
-  final _searchController = TextEditingController();
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<HistoryProvider>().loadHistory();
     });
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
   }
 
   void _deleteItem(BuildContext context, ClassificationResult item) {
@@ -69,6 +59,79 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
+  void _confirmDeleteSelected(BuildContext context, int count) {
+    if (count == 0) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Hapus $count Catatan Terpilih?'),
+        content: const Text(
+          'Semua catatan dan foto yang dipilih akan dihapus permanen.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('BATAL'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final deleted =
+                  await context.read<HistoryProvider>().deleteSelected();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('$deleted catatan dihapus')),
+              );
+            },
+            child: const Text(
+              'HAPUS',
+              style: TextStyle(
+                color: AppColors.statusSpoiled,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteAll(BuildContext context, int totalCount) {
+    if (totalCount == 0) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus Semua Riwayat?'),
+        content: Text(
+          'Seluruh $totalCount catatan riwayat dan foto terkait akan dihapus permanen.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('BATAL'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await context.read<HistoryProvider>().deleteAll();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Seluruh riwayat dihapus')),
+              );
+            },
+            child: const Text(
+              'HAPUS SEMUA',
+              style: TextStyle(
+                color: AppColors.statusSpoiled,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<HistoryProvider>(
@@ -82,44 +145,119 @@ class _HistoryScreenState extends State<HistoryScreen> {
             backgroundColor: AppColors.bgCanvas,
             body: SafeArea(
               bottom: false,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.margin,
-                  AppSpacing.md,
-                  AppSpacing.margin,
-                  32,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHeader(context, items.length),
-                    const SizedBox(height: AppSpacing.md),
-                    _buildSearchBar(context, provider),
-                    const SizedBox(height: 14),
-                    _buildFilterChips(context, provider, items),
-                    const SizedBox(height: AppSpacing.md),
-                    if (provider.isLoading)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 40),
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.margin,
+                      AppSpacing.md,
+                      AppSpacing.margin,
+                      0,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildHeader(context, items.length),
+                          const SizedBox(height: AppSpacing.md),
+                          _buildFilterChips(context, provider, items),
+                          if (items.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            _buildSelectionActionBar(
+                              context,
+                              provider,
+                              items.length,
+                              filtered.isNotEmpty,
+                            ),
+                          ],
+                          const SizedBox(height: AppSpacing.md),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (provider.isLoading)
+                    const SliverPadding(
+                      padding: EdgeInsets.symmetric(vertical: 40),
+                      sliver: SliverToBoxAdapter(
                         child: Center(
                           child: CircularProgressIndicator(
                             color: AppColors.primary,
                           ),
                         ),
-                      )
-                    else if (provider.errorMessage != null)
-                      _buildErrorState(provider.errorMessage!)
-                    else if (filtered.isEmpty)
-                      _buildEmptyState(context)
-                    else
-                      ...filtered.map(
-                        (item) => Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _buildHistoryCard(context, item),
-                        ),
                       ),
-                  ],
-                ),
+                    )
+                  else if (provider.errorMessage != null)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.margin,
+                        0,
+                        AppSpacing.margin,
+                        32,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: _buildErrorState(provider.errorMessage!),
+                      ),
+                    )
+                  else if (filtered.isEmpty)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.margin,
+                        0,
+                        AppSpacing.margin,
+                        32,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: _buildEmptyState(context),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.margin,
+                        0,
+                        AppSpacing.margin,
+                        32,
+                      ),
+                      sliver: SliverList.builder(
+                        itemCount: filtered.length,
+                        itemBuilder: (context, index) {
+                          final item = filtered[index];
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: HistoryCard(
+                              item: item,
+                              isSelectionMode: provider.isSelectionMode,
+                              isSelected: provider.isSelected(item.id),
+                              onTap: () {
+                                if (provider.isSelectionMode) {
+                                  if (item.id != null) {
+                                    provider.toggleSelection(item.id!);
+                                  }
+                                  return;
+                                }
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => ResultScreen(result: item),
+                                  ),
+                                );
+                              },
+                              onLongPress: !provider.isSelectionMode &&
+                                      item.id != null
+                                  ? () {
+                                      HapticFeedback.mediumImpact();
+                                      provider.enterSelectionMode(
+                                        initialId: item.id,
+                                      );
+                                    }
+                                  : null,
+                              onDelete: () => _deleteItem(context, item),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -158,44 +296,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ],
           ),
         ),
-        _SoftPillButton(
+        PressableScale(
+          pressedScale: 0.96,
           onTap: () {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('Fitur ekspor segera hadir')),
             );
           },
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.download_rounded,
-                size: 18,
-                color: AppColors.primary,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'EKSPOR',
-                style: AppTextStyles.labelSm.copyWith(
-                  color: AppColors.primaryDark,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.6,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ─── SEARCH BAR ───────────────────────────────────────────
-  Widget _buildSearchBar(BuildContext context, HistoryProvider provider) {
-    return Row(
-      children: [
-        Expanded(
           child: Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            height: 42,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
               color: AppColors.bgSurface,
               borderRadius: BorderRadius.circular(AppRadius.full),
@@ -203,67 +313,24 @@ class _HistoryScreenState extends State<HistoryScreen> {
               boxShadow: [AppShadows.softSm()],
             ),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 const Icon(
-                  Icons.search_rounded,
-                  size: 20,
-                  color: AppColors.tertiaryDark,
+                  Icons.download_rounded,
+                  size: 18,
+                  color: AppColors.primary,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: (v) => provider.setSearchQuery(v),
-                    style: AppTextStyles.bodySm.copyWith(
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: 'Cari jenis daging atau ID...',
-                      hintStyle: AppTextStyles.bodySm.copyWith(
-                        color: AppColors.textTertiary,
-                      ),
-                      border: InputBorder.none,
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
-                    ),
+                const SizedBox(width: 6),
+                Text(
+                  'EKSPOR',
+                  style: AppTextStyles.labelSm.copyWith(
+                    color: AppColors.primaryDark,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
                   ),
                 ),
-                if (provider.searchQuery.isNotEmpty)
-                  GestureDetector(
-                    onTap: () {
-                      _searchController.clear();
-                      provider.setSearchQuery('');
-                    },
-                    child: const Padding(
-                      padding: EdgeInsets.all(4),
-                      child: Icon(
-                        Icons.cancel_rounded,
-                        size: 18,
-                        color: AppColors.textTertiary,
-                      ),
-                    ),
-                  ),
               ],
             ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: AppColors.primarySoft,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: AppColors.primary.withValues(alpha: 0.16),
-              width: 1,
-            ),
-          ),
-          child: const Icon(
-            Icons.tune_rounded,
-            size: 20,
-            color: AppColors.primary,
           ),
         ),
       ],
@@ -279,7 +346,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final filters = [
       ('all', 'SEMUA (${items.length})'),
       ('fresh', 'SEGAR (${provider.countByResult("fresh")})'),
-      ('half_fresh', 'SETENGAH SEGAR (${provider.countByResult("half_fresh")})'),
+      (
+        'half_fresh',
+        'SETENGAH SEGAR (${provider.countByResult("half_fresh")})'
+      ),
       ('spoiled', 'BUSUK (${provider.countByResult("spoiled")})'),
     ];
 
@@ -297,6 +367,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 15,
                   vertical: 9,
@@ -328,170 +399,243 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  // ─── HISTORY CARD ─────────────────────────────────────────
-  Widget _buildHistoryCard(BuildContext context, ClassificationResult item) {
-    final timeStr = formatScanTimestamp(item.createdAt);
-    final statusColor = item.statusColor;
-
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ResultScreen(result: item),
-          ),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.bgSurface,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: AppColors.borderSubtle, width: 1),
-          boxShadow: [AppShadows.softSm()],
-        ),
-        child: Row(
-          children: [
-            // Thumbnail rounded dengan strip status halus
-            Container(
-              width: 68,
-              height: 68,
+  // ─── SELECTION & BATCH DELETE BAR ─────────────────────────
+  Widget _buildSelectionActionBar(
+    BuildContext context,
+    HistoryProvider provider,
+    int totalCount,
+    bool hasVisibleItems,
+  ) {
+    if (!provider.isSelectionMode) {
+      return Row(
+        children: [
+          PressableScale(
+            pressedScale: 0.96,
+            onTap: () => provider.enterSelectionMode(),
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
-                color: AppColors.surfaceContainer,
-                borderRadius: BorderRadius.circular(AppRadius.md),
+                color: AppColors.bgSurface,
+                borderRadius: BorderRadius.circular(AppRadius.full),
+                border: Border.all(color: AppColors.borderSubtle),
+                boxShadow: [AppShadows.softSm()],
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    File(item.imagePath).existsSync()
-                        ? Image.file(File(item.imagePath), fit: BoxFit.cover)
-                        : const Center(
-                            child: Icon(
-                              Icons.image_outlined,
-                              size: 28,
-                              color: AppColors.textTertiary,
-                            ),
-                          ),
-                    Positioned(
-                      bottom: 0,
-                      left: 0,
-                      right: 0,
-                      child: Container(height: 5, color: statusColor),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            // Konten dengan Wrap anti-overflow pada layar sempit (360dp)
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      NeoBadge.fromResult(item.result),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceContainer,
-                          borderRadius: BorderRadius.circular(AppRadius.full),
-                        ),
-                        child: Text(
-                          '${(item.confidence * 100).toInt()}% KEPERCAYAAN',
-                          style: AppTextStyles.labelSm.copyWith(
-                            color: AppColors.textSecondary,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ),
-                    ],
+                  const Icon(
+                    Icons.checklist_rounded,
+                    size: 16,
+                    color: AppColors.primary,
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(width: 6),
                   Text(
-                    item.meatType?.toUpperCase() ?? item.displayName,
-                    style: AppTextStyles.headlineSm.copyWith(fontSize: 15.5),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.schedule_rounded,
-                            size: 13,
-                            color: AppColors.textTertiary,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            timeStr.toUpperCase(),
-                            style: AppTextStyles.labelSm.copyWith(
-                              color: AppColors.textSecondary,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (item.modelShortName.isNotEmpty)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.secondaryFixed,
-                            borderRadius: BorderRadius.circular(AppRadius.full),
-                          ),
-                          child: Text(
-                            item.modelShortName,
-                            style: AppTextStyles.labelSm.copyWith(
-                              color: AppColors.secondaryDark,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                    ],
+                    'PILIH',
+                    style: AppTextStyles.labelSm.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            // Tombol hapus ramah sentuh (>= 44x44)
-            Material(
-              color: AppColors.statusSpoiledSoft,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                onTap: () => _deleteItem(context, item),
-                child: const SizedBox(
-                  width: 42,
-                  height: 42,
-                  child: Icon(
-                    Icons.delete_outline_rounded,
-                    size: 20,
+          ),
+          const Spacer(),
+          PressableScale(
+            pressedScale: 0.96,
+            onTap: () => _confirmDeleteAll(context, totalCount),
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: AppColors.statusSpoiledSoft,
+                borderRadius: BorderRadius.circular(AppRadius.full),
+                border: Border.all(
+                  color: AppColors.statusSpoiled.withValues(alpha: 0.25),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.delete_sweep_rounded,
+                    size: 16,
                     color: AppColors.statusSpoiled,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'HAPUS SEMUA',
+                    style: AppTextStyles.labelSm.copyWith(
+                      color: AppColors.statusSpoiledInk,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final allSelected = provider.isAllFilteredSelected;
+    final selectedCount = provider.selectedCount;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.bgSurface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+        boxShadow: [AppShadows.softSm()],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(AppRadius.full),
+                onTap: hasVisibleItems
+                    ? () {
+                        HapticFeedback.selectionClick();
+                        provider.toggleSelectAllFiltered();
+                      }
+                    : null,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        allSelected
+                            ? Icons.check_box_rounded
+                            : Icons.check_box_outline_blank_rounded,
+                        size: 20,
+                        color: hasVisibleItems
+                            ? AppColors.primary
+                            : AppColors.textTertiary,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        allSelected ? 'BATAL PILIH' : 'PILIH SEMUA',
+                        style: AppTextStyles.labelSm.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
+              const Spacer(),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(AppRadius.full),
+                ),
+                child: Text(
+                  '$selectedCount DIPILIH',
+                  style: AppTextStyles.labelSm.copyWith(
+                    color: AppColors.primaryDark,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              PressableScale(
+                pressedScale: 0.97,
+                onTap: provider.exitSelectionMode,
+                child: Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceContainer,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(
+                      color: AppColors.borderSubtle,
+                      width: 1.2,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.close_rounded,
+                        size: 17,
+                        color: AppColors.textPrimary,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'BATAL',
+                        style: AppTextStyles.labelSm.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: PressableScale(
+                  pressedScale: 0.98,
+                  onTap: selectedCount > 0
+                      ? () => _confirmDeleteSelected(context, selectedCount)
+                      : () {},
+                  child: Opacity(
+                    opacity: selectedCount > 0 ? 1.0 : 0.45,
+                    child: Container(
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: AppColors.statusSpoiled,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 17,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'HAPUS TERPILIH ($selectedCount)',
+                              style: AppTextStyles.labelSm.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -548,12 +692,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 18),
-          GestureDetector(
-            onTap: () {
-              HapticFeedback.lightImpact();
-              context.read<HistoryProvider>().resetFilters();
-              _searchController.clear();
-            },
+          PressableScale(
+            onTap: () => context.read<HistoryProvider>().resetFilters(),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
               decoration: BoxDecoration(
@@ -571,48 +711,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SoftPillButton extends StatefulWidget {
-  final Widget child;
-  final VoidCallback onTap;
-
-  const _SoftPillButton({required this.child, required this.onTap});
-
-  @override
-  State<_SoftPillButton> createState() => _SoftPillButtonState();
-}
-
-class _SoftPillButtonState extends State<_SoftPillButton> {
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) {
-        setState(() => _pressed = false);
-        HapticFeedback.lightImpact();
-        widget.onTap();
-      },
-      onTapCancel: () => setState(() => _pressed = false),
-      child: AnimatedScale(
-        scale: _pressed ? 0.96 : 1.0,
-        duration: const Duration(milliseconds: 110),
-        child: Container(
-          height: 42,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: AppColors.bgSurface,
-            borderRadius: BorderRadius.circular(AppRadius.full),
-            border: Border.all(color: AppColors.borderSubtle, width: 1),
-            boxShadow: [AppShadows.softSm()],
-          ),
-          child: Center(child: widget.child),
-        ),
       ),
     );
   }

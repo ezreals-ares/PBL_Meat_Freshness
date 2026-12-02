@@ -1,5 +1,8 @@
+import '../../core/constants.dart';
 import '../../domain/models/prediction_model_type.dart';
 import '../../domain/models/prediction_output.dart';
+import '../errors/app_exceptions.dart';
+import 'model_type_codec.dart';
 
 /// Data model untuk mem-parsing JSON response dari endpoint FastAPI
 /// (`/predict/netv2` dan `/predict/svm`).
@@ -12,6 +15,9 @@ class PredictionResponseModel {
   final double confidence;
   final Map<String, double> probabilities;
   final bool segmentationFallback;
+  final bool isMeat;
+  final String? reason;
+  final double? meatCoverage;
 
   const PredictionResponseModel({
     required this.model,
@@ -19,6 +25,9 @@ class PredictionResponseModel {
     required this.confidence,
     required this.probabilities,
     this.segmentationFallback = false,
+    this.isMeat = true,
+    this.reason,
+    this.meatCoverage,
   });
 
   /// Normalisasi label dari FastAPI (`half-fresh` -> `half_fresh`)
@@ -29,33 +38,54 @@ class PredictionResponseModel {
 
   /// Pemetaan string `model` dari API ke enum domain.
   static PredictionModelType parseModelType(String? value) {
-    switch (value?.toLowerCase()) {
-      case 'svm':
-        return PredictionModelType.svm;
-      case 'netv2':
-      default:
-        return PredictionModelType.netv2;
-    }
+    return ModelTypeCodec.tryParse(value) ?? PredictionModelType.netv2;
   }
 
   factory PredictionResponseModel.fromJson(Map<String, dynamic> json) {
-    final rawLabel = json['label'] as String? ?? '';
-    final rawProbs = json['probabilities'] as Map<String, dynamic>? ?? const {};
+    final rawLabel = json['label'];
+    if (rawLabel is! String || rawLabel.trim().isEmpty) {
+      throw const InferenceException(
+        'Format respons server tidak valid: label prediksi kosong.',
+      );
+    }
+
+    final normalizedLabel = normalizeLabel(rawLabel);
+    final rawProbs = json['probabilities'];
 
     final normalizedProbs = <String, double>{};
-    for (final entry in rawProbs.entries) {
-      final value = entry.value;
-      if (value is num) {
-        normalizedProbs[normalizeLabel(entry.key)] = value.toDouble();
+    if (rawProbs is Map) {
+      for (final entry in rawProbs.entries) {
+        final key = entry.key;
+        final value = entry.value;
+        if (key is String && value is num) {
+          normalizedProbs[normalizeLabel(key)] = value.toDouble();
+        }
       }
     }
 
+    final rawModel = json['model'];
+    final modelName = (rawModel is String && rawModel.trim().isNotEmpty)
+        ? rawModel.trim()
+        : 'netv2';
+    final rawReasonValue = json['reason'];
+    final rawReason =
+        rawReasonValue is String ? rawReasonValue.trim() : null;
+    final confidenceValue = json['confidence'];
+    final fallbackValue = json['segmentation_fallback'];
+    final isMeatValue = json['is_meat'];
+    final coverageValue = json['meat_coverage'];
+
     return PredictionResponseModel(
-      model: json['model'] as String? ?? 'netv2',
-      label: normalizeLabel(rawLabel),
-      confidence: (json['confidence'] as num?)?.toDouble() ?? 0.0,
+      model: modelName,
+      label: normalizedLabel,
+      confidence: confidenceValue is num ? confidenceValue.toDouble() : 0.0,
       probabilities: normalizedProbs,
-      segmentationFallback: json['segmentation_fallback'] as bool? ?? false,
+      segmentationFallback: fallbackValue is bool ? fallbackValue : false,
+      isMeat: isMeatValue is bool
+          ? isMeatValue
+          : (normalizedLabel != AppConstants.nonMeatLabel),
+      reason: (rawReason != null && rawReason.isNotEmpty) ? rawReason : null,
+      meatCoverage: coverageValue is num ? coverageValue.toDouble() : null,
     );
   }
 
@@ -67,6 +97,9 @@ class PredictionResponseModel {
       modelType: parseModelType(model),
       probabilities: Map<String, double>.unmodifiable(probabilities),
       segmentationFallback: segmentationFallback,
+      isMeat: isMeat,
+      rejectionReason: reason,
+      meatCoverage: meatCoverage,
     );
   }
 }

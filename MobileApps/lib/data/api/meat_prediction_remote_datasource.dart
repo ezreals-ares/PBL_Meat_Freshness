@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 
 import '../errors/app_exceptions.dart';
+import '../models/llm_advice_model.dart';
 import '../models/prediction_response_model.dart';
+import 'api_endpoints.dart';
 
 /// Kontrak remote data source untuk komunikasi HTTP dengan FastAPI.
 abstract class MeatPredictionRemoteDataSource {
@@ -11,12 +13,25 @@ abstract class MeatPredictionRemoteDataSource {
     required String endpointPath,
     required String imagePath,
   });
+
+  /// Cek ketersediaan layanan backend lewat endpoint `/health`.
+  Future<void> checkHealth();
+
+  /// Konsultasi asisten AI Gemini lewat endpoint `/llm/advice`.
+  Future<LlmAdviceModel> requestAdvice({
+    required String label,
+    required double confidence,
+    String? meatType,
+    String? question,
+  });
 }
 
 /// Implementasi [MeatPredictionRemoteDataSource] menggunakan library [Dio]
 /// untuk mengirim gambar multipart ke `/predict/netv2` dan `/predict/svm`.
 class MeatPredictionRemoteDataSourceImpl
     implements MeatPredictionRemoteDataSource {
+  static const Duration _minLlmReceiveTimeout = Duration(seconds: 45);
+
   final Dio _dio;
 
   MeatPredictionRemoteDataSourceImpl({required this._dio});
@@ -26,12 +41,22 @@ class MeatPredictionRemoteDataSourceImpl
     required String endpointPath,
     required String imagePath,
   }) async {
-    final file = File(imagePath);
-    if (!await file.exists()) {
-      throw const ImageProcessingException('File gambar tidak ditemukan.');
-    }
-
     try {
+      final file = File(imagePath);
+      if (!await file.exists()) {
+        throw const ImageProcessingException('File gambar tidak ditemukan.');
+      }
+
+      final fileLength = await file.length();
+      if (fileLength == 0) {
+        throw const ImageProcessingException('File gambar kosong atau rusak.');
+      }
+      if (fileLength > ApiEndpoints.maxUploadBytes) {
+        throw const ImageProcessingException(
+          'Ukuran gambar terlalu besar (maksimal 10MB).',
+        );
+      }
+
       final formData = FormData.fromMap({
         'file': await MultipartFile.fromFile(imagePath),
       });
@@ -39,7 +64,6 @@ class MeatPredictionRemoteDataSourceImpl
       final response = await _dio.post<dynamic>(
         endpointPath,
         data: formData,
-        options: Options(contentType: 'multipart/form-data'),
       );
 
       final data = response.data;
@@ -50,11 +74,80 @@ class MeatPredictionRemoteDataSourceImpl
       return PredictionResponseModel.fromJson(data);
     } on AppException {
       rethrow;
+    } on FileSystemException catch (e) {
+      throw ImageProcessingException('Gagal membaca file gambar lokal.', e);
     } on DioException catch (e) {
       throw _mapDioException(e);
     } catch (e) {
       throw InferenceException(
         'Terjadi kesalahan saat memproses prediksi di server.',
+        e,
+      );
+    }
+  }
+
+  @override
+  Future<void> checkHealth() async {
+    try {
+      final response = await _dio.get<dynamic>(ApiEndpoints.health);
+      final statusCode = response.statusCode;
+      if (statusCode == null || statusCode < 200 || statusCode >= 300) {
+        throw NetworkException(
+          _extractErrorMessage(response, statusCode),
+          statusCode: statusCode,
+        );
+      }
+    } on AppException {
+      rethrow;
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    } catch (e) {
+      throw InferenceException('Gagal memeriksa status server.', e);
+    }
+  }
+
+  @override
+  Future<LlmAdviceModel> requestAdvice({
+    required String label,
+    required double confidence,
+    String? meatType,
+    String? question,
+  }) async {
+    try {
+      final trimmedMeat = meatType?.trim();
+      final trimmedQuestion = question?.trim();
+      final configuredTimeout = _dio.options.receiveTimeout;
+      final llmReceiveTimeout = configuredTimeout != null &&
+              configuredTimeout > _minLlmReceiveTimeout
+          ? configuredTimeout
+          : _minLlmReceiveTimeout;
+
+      final response = await _dio.post<dynamic>(
+        ApiEndpoints.llmAdvice,
+        data: {
+          'label': label,
+          'confidence': confidence,
+          if (trimmedMeat != null && trimmedMeat.isNotEmpty)
+            'meat_type': trimmedMeat,
+          if (trimmedQuestion != null && trimmedQuestion.isNotEmpty)
+            'question': trimmedQuestion,
+        },
+        options: Options(receiveTimeout: llmReceiveTimeout),
+      );
+
+      final data = response.data;
+      if (data is! Map<String, dynamic>) {
+        throw const InferenceException('Format respons server tidak valid.');
+      }
+
+      return LlmAdviceModel.fromJson(data);
+    } on AppException {
+      rethrow;
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    } catch (e) {
+      throw InferenceException(
+        'Terjadi kesalahan saat memproses konsultasi Gemini AI.',
         e,
       );
     }
@@ -108,8 +201,11 @@ class MeatPredictionRemoteDataSourceImpl
 
   String _extractErrorMessage(Response<dynamic>? response, int? statusCode) {
     final data = response?.data;
-    if (data is Map<String, dynamic> && data['detail'] is String) {
-      return data['detail'] as String;
+    if (data is Map<String, dynamic>) {
+      final detail = data['detail'];
+      if (detail is String && detail.trim().isNotEmpty) {
+        return detail.trim();
+      }
     }
 
     switch (statusCode) {
