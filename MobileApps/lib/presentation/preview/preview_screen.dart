@@ -2,9 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../../domain/models/prediction_model_type.dart';
 import '../providers/scan_provider.dart';
-import '../theme/result_ui_ext.dart';
 import '../theme/theme.dart';
 import '../widgets/curved_app_bar.dart';
 import '../widgets/loading_overlay.dart';
@@ -24,6 +22,7 @@ class PreviewScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final scanProvider = context.watch<ScanProvider>();
     final isBusy = scanProvider.isBusy;
+    final isCheckingConnection = scanProvider.isCheckingConnection;
 
     return PopScope(
       canPop: !isBusy,
@@ -103,12 +102,12 @@ class PreviewScreen extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _buildModelSelector(scanProvider, isBusy),
-                      const SizedBox(height: 16),
                       _GoldenPrimaryButton(
-                        text:
-                            'ANALISIS (${scanProvider.selectedModel.shortName})',
+                        text: isCheckingConnection
+                            ? 'MEMERIKSA KONEKSI...'
+                            : 'ANALISIS DAGING',
                         icon: Icons.science_rounded,
+                        isLoading: isCheckingConnection,
                         onPressed: isBusy ? null : onAnalyze,
                       ),
                       const SizedBox(height: 10),
@@ -151,141 +150,18 @@ class PreviewScreen extends StatelessWidget {
       ),
     );
   }
-
-  Widget _buildModelSelector(ScanProvider scanProvider, bool isBusy) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'PILIH MODEL AI',
-          style: AppTextStyles.labelSm.copyWith(
-            color: AppColors.textSecondary,
-            letterSpacing: 1.1,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: PredictionModelType.values.map((model) {
-            final isSelected = scanProvider.selectedModel == model;
-            final isLast = model == PredictionModelType.values.last;
-            return Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(right: isLast ? 0 : 10),
-                child: _ModelOptionCard(
-                  title: model.displayName,
-                  subtitle: model.description,
-                  icon: model == PredictionModelType.netv2
-                      ? Icons.hub_rounded
-                      : Icons.tune_rounded,
-                  isSelected: isSelected,
-                  onTap: isBusy
-                      ? null
-                      : () {
-                          HapticFeedback.selectionClick();
-                          scanProvider.selectModel(model);
-                        },
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-}
-
-class _ModelOptionCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final bool isSelected;
-  final VoidCallback? onTap;
-
-  const _ModelOptionCard({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primarySoft : AppColors.bgCanvas,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.borderSubtle,
-            width: isSelected ? 2.0 : 1.0,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : AppColors.bgSurface,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                icon,
-                size: 18,
-                color: isSelected ? Colors.white : AppColors.tertiaryDark,
-              ),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: AppTextStyles.labelMd.copyWith(
-                      color: isSelected
-                          ? AppColors.primaryDark
-                          : AppColors.textPrimary,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    subtitle,
-                    style: AppTextStyles.labelSm.copyWith(
-                      color: AppColors.textSecondary,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _GoldenPrimaryButton extends StatelessWidget {
   final String text;
   final IconData icon;
+  final bool isLoading;
   final VoidCallback? onPressed;
 
   const _GoldenPrimaryButton({
     required this.text,
     required this.icon,
+    this.isLoading = false,
     required this.onPressed,
   });
 
@@ -306,7 +182,17 @@ class _GoldenPrimaryButton extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 20, color: AppColors.onAccent),
+              if (isLoading)
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: AppColors.onAccent,
+                  ),
+                )
+              else
+                Icon(icon, size: 20, color: AppColors.onAccent),
               const SizedBox(width: 8),
               Text(
                 text,
@@ -316,12 +202,14 @@ class _GoldenPrimaryButton extends StatelessWidget {
                   letterSpacing: 0.5,
                 ),
               ),
-              const SizedBox(width: 6),
-              const Icon(
-                Icons.arrow_forward_rounded,
-                size: 18,
-                color: AppColors.onAccent,
-              ),
+              if (!isLoading) ...[
+                const SizedBox(width: 6),
+                const Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 18,
+                  color: AppColors.onAccent,
+                ),
+              ],
             ],
           ),
         ),
@@ -329,7 +217,7 @@ class _GoldenPrimaryButton extends StatelessWidget {
     );
 
     if (handler == null) {
-      return Opacity(opacity: 0.65, child: button);
+      return Opacity(opacity: isLoading ? 0.85 : 0.65, child: button);
     }
 
     return PressableScale(

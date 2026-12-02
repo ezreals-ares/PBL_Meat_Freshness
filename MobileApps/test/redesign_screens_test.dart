@@ -183,7 +183,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('PreviewScreen memilih model AI dan render tanpa overflow pada 360dp',
+  testWidgets('PreviewScreen menampilkan pratinjau tanpa pemilih model & render tanpa overflow pada 360dp',
       (WidgetTester tester) async {
     setNarrowPhoneViewport(tester);
     final scanProvider = _buildScanProvider();
@@ -203,19 +203,14 @@ void main() {
     await tester.pump();
 
     expect(find.text('PRATINJAU FOTO'), findsOneWidget);
-    expect(find.text('PILIH MODEL AI'), findsOneWidget);
-    expect(find.text('MOBILENET V2'), findsOneWidget);
-    expect(find.text('SVM'), findsOneWidget);
-    expect(find.text('ANALISIS (NETV2)'), findsOneWidget);
+    expect(find.text('PILIH MODEL AI'), findsNothing);
+    expect(find.text('MOBILENET V2'), findsNothing);
+    expect(find.text('ANALISIS DAGING'), findsOneWidget);
     expect(find.text('PILIH FOTO LAIN'), findsOneWidget);
     expect(
       find.text('Pastikan daging terlihat jelas dan pencahayaan cukup.'),
       findsNothing,
     );
-
-    await tester.tap(find.text('SVM'));
-    await tester.pump();
-    expect(find.text('ANALISIS (SVM)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -491,7 +486,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('PENGATURAN'), findsOneWidget);
-    expect(find.text('Preferensi Analisis AI'), findsOneWidget);
+    expect(find.text('Status Server AI'), findsOneWidget);
+    expect(find.text('Preferensi Analisis AI'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

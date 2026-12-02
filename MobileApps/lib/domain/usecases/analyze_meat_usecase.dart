@@ -8,7 +8,7 @@ import '../repositories/image_storage_repository.dart';
 import '../repositories/meat_classifier_repository.dart';
 
 /// Use case bisnis untuk alur analisis kesegaran daging:
-/// 1. Klasifikasi gambar sumber via [MeatClassifierRepository] (`netv2` atau `svm`).
+/// 1. Klasifikasi gambar sumber via [MeatClassifierRepository] (`svm`).
 /// 2. Tolak objek non-daging tanpa menulis salinan permanen maupun SQLite.
 /// 3. Untuk daging valid, salin gambar via [ImageStorageRepository], lalu simpan ke [ClassificationRepository].
 ///
@@ -31,7 +31,7 @@ class AnalyzeMeatUseCase {
 
   Future<({ClassificationResult? result, Failure? failure})> call({
     required String sourceImagePath,
-    required PredictionModelType modelType,
+    PredictionModelType modelType = PredictionModelType.svm,
     CancellationSignal? cancellation,
   }) async {
     final trimmedSource = sourceImagePath.trim();

@@ -5,9 +5,9 @@ import '../errors/app_exceptions.dart';
 import 'model_type_codec.dart';
 
 /// Data model untuk mem-parsing JSON response dari endpoint FastAPI
-/// (`/predict/netv2` dan `/predict/svm`).
+/// (`/predict/svm`).
 ///
-/// Semua detail format API (string 'netv2'/'svm', label 'half-fresh',
+/// Semua detail format API (string 'svm', label 'half-fresh',
 /// key 'segmentation_fallback') hanya dikenal di kelas ini.
 class PredictionResponseModel {
   final String model;
@@ -43,7 +43,7 @@ class PredictionResponseModel {
   }) {
     return ModelTypeCodec.tryParse(value) ??
         fallbackModelType ??
-        PredictionModelType.netv2;
+        PredictionModelType.svm;
   }
 
   static double _parseConfidence(dynamic raw) {

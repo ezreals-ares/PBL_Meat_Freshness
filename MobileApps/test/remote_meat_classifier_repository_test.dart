@@ -63,40 +63,6 @@ void main() {
     }
   });
 
-  test('RemoteMeatClassifierRepository memanggil /predict/netv2 via Dio', () async {
-    final adapter = _FakeHttpClientAdapter(
-      (_) => _jsonResponse({
-        'model': 'netv2',
-        'label': 'fresh',
-        'confidence': 0.95,
-        'probabilities': {
-          'fresh': 0.95,
-          'half-fresh': 0.03,
-          'spoiled': 0.02,
-        },
-      }, 200),
-    );
-    final dio = DioClient.create(baseUrl: 'https://example.test')
-      ..httpClientAdapter = adapter;
-
-    final repo = RemoteMeatClassifierRepository(
-      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio),
-    );
-
-    final outcome = await repo.classify(
-      imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
-    );
-
-    expect(outcome.failure, isNull);
-    expect(adapter.lastOptions?.path, '/predict/netv2');
-    expect(adapter.lastOptions?.method, 'POST');
-    expect(adapter.lastOptions?.data, isA<FormData>());
-    expect(outcome.output?.modelType, PredictionModelType.netv2);
-    expect(outcome.output?.label, 'fresh');
-    expect(outcome.output?.confidence, 0.95);
-  });
-
   test('RemoteMeatClassifierRepository memanggil /predict/svm via Dio', () async {
     final adapter = _FakeHttpClientAdapter(
       (_) => _jsonResponse({
@@ -125,6 +91,8 @@ void main() {
 
     expect(outcome.failure, isNull);
     expect(adapter.lastOptions?.path, '/predict/svm');
+    expect(adapter.lastOptions?.method, 'POST');
+    expect(adapter.lastOptions?.data, isA<FormData>());
     expect(outcome.output?.modelType, PredictionModelType.svm);
     expect(outcome.output?.label, 'half_fresh');
     expect(outcome.output?.segmentationFallback, isTrue);
@@ -144,7 +112,7 @@ void main() {
 
     final outcome = await repo.classify(
       imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
 
     expect(outcome.output, isNull);
@@ -260,7 +228,7 @@ void main() {
 
     final outcome403 = await repo403.classify(
       imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
     expect(outcome403.output, isNull);
     expect(
@@ -376,7 +344,7 @@ void main() {
     // 1. File hilang
     final missingOutcome = await repo.classify(
       imagePath: '${tempDir.path}/tidak_ada.jpg',
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
     expect(missingOutcome.failure, isA<LocalFailure>());
     expect(missingOutcome.failure?.message, 'File gambar tidak ditemukan.');
@@ -386,7 +354,7 @@ void main() {
     await emptyFile.writeAsBytes(const []);
     final emptyOutcome = await repo.classify(
       imagePath: emptyFile.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
     expect(emptyOutcome.failure, isA<LocalFailure>());
     expect(emptyOutcome.failure?.message, 'File gambar kosong atau rusak.');
@@ -424,7 +392,7 @@ void main() {
 
     final timeoutOutcome = await timeoutRepo.classify(
       imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
     expect(timeoutOutcome.failure, isA<NetworkFailure>());
 
@@ -461,7 +429,7 @@ void main() {
 
     final outcome = await repo.classify(
       imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
 
     expect(outcome.output, isNull);
@@ -490,7 +458,7 @@ void main() {
 
     final outcome = await repo.classify(
       imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
 
     expect(outcome.output, isNull);
@@ -673,7 +641,7 @@ void main() {
 
     final future = repo.classify(
       imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
       cancellation: signal,
     );
     signal.cancel();
@@ -701,7 +669,7 @@ void main() {
 
     final tlsOutcome = await repoTls.classify(
       imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
     expect(tlsOutcome.output, isNull);
     expect(tlsOutcome.failure, isA<NetworkFailure>());

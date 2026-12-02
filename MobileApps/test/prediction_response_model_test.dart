@@ -4,10 +4,10 @@ import 'package:meatfresh_ai/data/models/prediction_response_model.dart';
 import 'package:meatfresh_ai/domain/models/prediction_model_type.dart';
 
 void main() {
-  test('PredictionResponseModel.fromJson memetakan response netv2 & normalisasi half-fresh',
+  test('PredictionResponseModel.fromJson memetakan response svm & normalisasi half-fresh',
       () {
     final json = {
-      'model': 'netv2',
+      'model': 'svm',
       'label': 'half-fresh',
       'confidence': 0.87,
       'probabilities': {
@@ -19,7 +19,7 @@ void main() {
 
     final entity = PredictionResponseModel.fromJson(json).toEntity();
 
-    expect(entity.modelType, PredictionModelType.netv2);
+    expect(entity.modelType, PredictionModelType.svm);
     expect(entity.label, 'half_fresh');
     expect(entity.confidence, 0.87);
     expect(entity.probabilities['half_fresh'], 0.87);
@@ -52,7 +52,7 @@ void main() {
 
   test('PredictionResponseModel.fromJson memetakan penolakan non-daging', () {
     final json = {
-      'model': 'netv2',
+      'model': 'svm',
       'is_meat': false,
       'label': 'non_meat',
       'confidence': 0.0,
@@ -63,7 +63,7 @@ void main() {
 
     final entity = PredictionResponseModel.fromJson(json).toEntity();
 
-    expect(entity.modelType, PredictionModelType.netv2);
+    expect(entity.modelType, PredictionModelType.svm);
     expect(entity.isMeat, isFalse);
     expect(entity.label, 'non_meat');
     expect(entity.rejectionReason, 'Objek daging tidak terdeteksi pada gambar.');
@@ -109,7 +109,7 @@ void main() {
       'meat_coverage': 'low',
     }).toEntity();
 
-    expect(entity.modelType, PredictionModelType.netv2);
+    expect(entity.modelType, PredictionModelType.svm);
     expect(entity.label, 'half_fresh');
     expect(entity.confidence, 0.0);
     expect(entity.probabilities, {'half_fresh': 0.8});
@@ -147,6 +147,14 @@ void main() {
     }).toEntity();
 
     expect(nan.confidence, 0.0);
-    expect(nan.modelType, PredictionModelType.netv2);
+    expect(nan.modelType, PredictionModelType.svm);
+
+    final legacyNetv2 = PredictionResponseModel.fromJson({
+      'model': 'netv2',
+      'label': 'fresh',
+      'confidence': 0.8,
+    }).toEntity();
+
+    expect(legacyNetv2.modelType, PredictionModelType.svm);
   });
 }

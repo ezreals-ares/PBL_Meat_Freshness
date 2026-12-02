@@ -56,7 +56,7 @@ void main() {
     result: 'fresh',
     confidence: 0.95,
     createdAt: DateTime(2026, 11, 30, 9, 0),
-    modelType: PredictionModelType.netv2,
+    modelType: PredictionModelType.svm,
   );
 
   testWidgets('AskAiCard membuka bottom sheet Gemini dan mendukung pertanyaan lanjutan',

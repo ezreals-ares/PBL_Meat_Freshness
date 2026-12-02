@@ -18,7 +18,6 @@ class ApiEndpoints {
   );
   static const String apiKeyHeader = 'X-API-Key';
 
-  static const String predictNetV2 = '/predict/netv2';
   static const String predictSvm = '/predict/svm';
   static const String llmAdvice = '/llm/advice';
   static const String health = '/health';

@@ -45,7 +45,7 @@ class _FakeMeatClassifierRepository implements MeatClassifierRepository {
   @override
   Future<({PredictionOutput? output, Failure? failure})> classify({
     required String imagePath,
-    required PredictionModelType modelType,
+    PredictionModelType modelType = PredictionModelType.svm,
     CancellationSignal? cancellation,
   }) async {
     lastImagePath = imagePath;
@@ -118,22 +118,22 @@ void main() {
     );
   });
 
-  test('AnalyzeMeatUseCase sukses mengklasifikasi sumber netv2 lalu menyimpan gambar & riwayat',
+  test('AnalyzeMeatUseCase sukses mengklasifikasi sumber svm lalu menyimpan gambar & riwayat',
       () async {
     fakeClassifier.nextOutput = const PredictionOutput(
       label: 'fresh',
       confidence: 0.94,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
       probabilities: {'fresh': 0.94, 'half_fresh': 0.04, 'spoiled': 0.02},
     );
 
     final outcome = await useCase(
       sourceImagePath: '/tmp/camera.jpg',
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
 
     expect(outcome.failure, isNull);
-    expect(fakeClassifier.lastRequestedModel, PredictionModelType.netv2);
+    expect(fakeClassifier.lastRequestedModel, PredictionModelType.svm);
     expect(fakeClassifier.lastImagePath, '/tmp/camera.jpg');
     expect(fakeImageStorage.saveCalls, 1);
     expect(outcome.result?.id, 42);
@@ -141,12 +141,12 @@ void main() {
     expect(outcome.result?.result, 'fresh');
     expect(outcome.result?.confidence, 0.94);
     expect(outcome.result?.createdAt, fixedNow);
-    expect(outcome.result?.modelType, PredictionModelType.netv2);
+    expect(outcome.result?.modelType, PredictionModelType.svm);
     expect(outcome.result?.probabilities?['fresh'], 0.94);
     expect(fakeClassificationRepo.lastSaved?.id, 42);
   });
 
-  test('AnalyzeMeatUseCase sukses meneruskan model svm', () async {
+  test('AnalyzeMeatUseCase sukses meneruskan hasil svm dengan segmentationFallback', () async {
     fakeClassifier.nextOutput = const PredictionOutput(
       label: 'half_fresh',
       confidence: 0.78,
@@ -177,7 +177,7 @@ void main() {
 
     final outcome = await useCase(
       sourceImagePath: '/tmp/camera.jpg',
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
 
     expect(outcome.result, isNull);
@@ -220,7 +220,7 @@ void main() {
       () async {
     final outcome = await useCase(
       sourceImagePath: '   ',
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
 
     expect(outcome.result, isNull);
@@ -234,7 +234,7 @@ void main() {
     fakeClassifier.nextOutput = const PredictionOutput(
       label: 'fresh',
       confidence: 0.91,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
       probabilities: {'fresh': 0.91, 'half_fresh': 0.06, 'spoiled': 0.03},
     );
     fakeClassificationRepo.saveFailureToReturn =
@@ -242,7 +242,7 @@ void main() {
 
     final outcome = await useCase(
       sourceImagePath: '/tmp/camera.jpg',
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
 
     expect(outcome.result, isNull);
@@ -257,7 +257,7 @@ void main() {
 
     final outcome = await useCase(
       sourceImagePath: '/tmp/camera.jpg',
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
 
     expect(outcome.result, isNull);
@@ -292,13 +292,13 @@ void main() {
     fakeClassifier.nextOutput = const PredictionOutput(
       label: 'fresh',
       confidence: 0.95,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
     final signal = CancellationSignal()..cancel();
 
     final outcome = await useCase(
       sourceImagePath: '/tmp/camera.jpg',
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
       cancellation: signal,
     );
 

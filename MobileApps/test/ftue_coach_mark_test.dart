@@ -610,7 +610,7 @@ void main() {
         result: 'fresh',
         confidence: 0.94,
         createdAt: DateTime(2026, 12, 1, 10, 0),
-        modelType: PredictionModelType.netv2,
+        modelType: PredictionModelType.svm,
       );
 
       await tester.pumpWidget(

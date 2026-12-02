@@ -26,7 +26,7 @@ class _CancellableFakeClassifierRepository
   @override
   Future<({PredictionOutput? output, Failure? failure})> classify({
     required String imagePath,
-    required PredictionModelType modelType,
+    PredictionModelType modelType = PredictionModelType.svm,
     CancellationSignal? cancellation,
   }) async {
     if (cancellation != null) {
@@ -43,7 +43,7 @@ class _OfflineFakeClassifierRepository implements MeatClassifierRepository {
   @override
   Future<({PredictionOutput? output, Failure? failure})> classify({
     required String imagePath,
-    required PredictionModelType modelType,
+    PredictionModelType modelType = PredictionModelType.svm,
     CancellationSignal? cancellation,
   }) async {
     classifyCalls++;
@@ -120,7 +120,7 @@ class _UnwindRaceFakeClassifierRepository implements MeatClassifierRepository {
   @override
   Future<({PredictionOutput? output, Failure? failure})> classify({
     required String imagePath,
-    required PredictionModelType modelType,
+    PredictionModelType modelType = PredictionModelType.svm,
     CancellationSignal? cancellation,
   }) {
     final completer = Completer<({PredictionOutput? output, Failure? failure})>();
@@ -197,7 +197,7 @@ void main() {
 
     expect(find.byType(PreviewScreen), findsOneWidget);
 
-    await tester.tap(find.textContaining('ANALISIS ('));
+    await tester.tap(find.text('ANALISIS DAGING'));
     await tester.pump();
 
     expect(
@@ -240,7 +240,7 @@ void main() {
     await tester.tap(find.text('BUKA'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.textContaining('ANALISIS ('));
+    await tester.tap(find.text('ANALISIS DAGING'));
     await tester.pump();
 
     final cancelBtn = find.byKey(const Key('loading_overlay_cancel_button'));
@@ -283,10 +283,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // Tap cepat berkali-kali saat request pertama masih berjalan
-    await tester.tap(find.text('ANALISIS (NETV2)'));
+    await tester.tap(find.text('ANALISIS DAGING'));
     await tester.pump();
-    await tester.tap(find.text('ANALISIS (NETV2)'), warnIfMissed: false);
-    await tester.tap(find.text('ANALISIS (NETV2)'), warnIfMissed: false);
+    await tester.tap(find.text('ANALISIS DAGING'), warnIfMissed: false);
+    await tester.tap(find.text('ANALISIS DAGING'), warnIfMissed: false);
     await tester.pump();
 
     expect(offlineClassifier.classifyCalls, 1);
@@ -304,7 +304,7 @@ void main() {
     );
     expect(errorMsgFinder, findsOneWidget);
     final snackBarTextRect = tester.getRect(errorMsgFinder);
-    final analyzeBtnRect = tester.getRect(find.text('ANALISIS (NETV2)'));
+    final analyzeBtnRect = tester.getRect(find.text('ANALISIS DAGING'));
     expect(snackBarTextRect.bottom, lessThan(analyzeBtnRect.top));
     expect(tester.takeException(), isNull);
   });
@@ -335,7 +335,7 @@ void main() {
     await tester.tap(find.text('BUKA'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('ANALISIS (NETV2)'));
+    await tester.tap(find.text('ANALISIS DAGING'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
@@ -349,7 +349,7 @@ void main() {
     expect(noNetFinder, findsOneWidget);
 
     final snackBarTextRect = tester.getRect(noNetFinder);
-    final analyzeBtnRect = tester.getRect(find.text('ANALISIS (NETV2)'));
+    final analyzeBtnRect = tester.getRect(find.text('ANALISIS DAGING'));
     expect(snackBarTextRect.bottom, lessThan(analyzeBtnRect.top));
     expect(tester.takeException(), isNull);
   });
@@ -381,7 +381,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Request ke-1 dimulai lalu langsung dibatalkan sebelum network selesai unwind.
-    await tester.tap(find.text('ANALISIS (NETV2)'));
+    await tester.tap(find.text('ANALISIS DAGING'));
     await tester.pump();
     expect(raceClassifier.completers.length, 1);
     expect(AppLoadingOverlay.isShowing, isTrue);
@@ -391,7 +391,7 @@ void main() {
     expect(AppLoadingOverlay.isShowing, isFalse);
 
     // User segera mengetuk ANALISIS lagi (request ke-2) sebelum request ke-1 selesai unwind.
-    await tester.tap(find.text('ANALISIS (NETV2)'));
+    await tester.tap(find.text('ANALISIS DAGING'));
     await tester.pump();
     expect(raceClassifier.completers.length, 2);
     expect(AppLoadingOverlay.isShowing, isTrue);
@@ -413,7 +413,7 @@ void main() {
       output: const PredictionOutput(
         label: 'fresh',
         confidence: 0.92,
-        modelType: PredictionModelType.netv2,
+        modelType: PredictionModelType.svm,
       ),
       failure: null,
     ));
@@ -453,7 +453,7 @@ void main() {
     await tester.tap(find.text('BUKA'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('ANALISIS (NETV2)'));
+    await tester.tap(find.text('ANALISIS DAGING'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
@@ -464,6 +464,54 @@ void main() {
       find.text('Tidak ada koneksi internet. Periksa jaringan Anda lalu coba lagi.'),
       findsOneWidget,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'Tombol ANALISIS menampilkan spinner dan MEMERIKSA KONEKSI... selama pre-check koneksi berlangsung',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+    final classificationRepo = _CountingClassificationRepository();
+    final imageStorageRepo = _CountingImageStorageRepository();
+    final raceClassifier = _UnwindRaceFakeClassifierRepository();
+    final connectionGate = Completer<bool>();
+    final scanProvider = ScanProvider(
+      analyzeMeatUseCase: AnalyzeMeatUseCase(
+        imageStorageRepository: imageStorageRepo,
+        classifierRepository: raceClassifier,
+        classificationRepository: classificationRepo,
+      ),
+    );
+    final historyProvider = HistoryProvider(repository: classificationRepo);
+
+    await tester.pumpWidget(
+      buildHarness(
+        scanProvider: scanProvider,
+        historyProvider: historyProvider,
+        checkConnection: () => connectionGate.future,
+      ),
+    );
+    await tester.tap(find.text('BUKA'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('ANALISIS DAGING'));
+    await tester.pump();
+
+    expect(find.text('MEMERIKSA KONEKSI...'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(AppLoadingOverlay.isShowing, isFalse);
+
+    connectionGate.complete(true);
+    await tester.pump();
+
+    expect(find.text('MEMERIKSA KONEKSI...'), findsNothing);
+    expect(AppLoadingOverlay.isShowing, isTrue);
+
+    raceClassifier.completers.first.complete((
+      output: null,
+      failure: const CancelledFailure(),
+    ));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 }

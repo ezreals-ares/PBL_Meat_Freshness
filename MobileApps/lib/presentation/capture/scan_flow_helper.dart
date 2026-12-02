@@ -8,7 +8,6 @@ import '../preview/preview_screen.dart';
 import '../providers/history_provider.dart';
 import '../providers/scan_provider.dart';
 import '../result/result_screen.dart';
-import '../theme/result_ui_ext.dart';
 import '../widgets/loading_overlay.dart';
 
 void _showTopErrorSnackBar(BuildContext context, String message) {
@@ -109,7 +108,7 @@ Future<void> startMeatAnalysis(
   late final int overlayToken;
   overlayToken = AppLoadingOverlay.show(
     context,
-    text: 'MENGANALISIS (${scanProvider.selectedModel.shortName})...',
+    text: 'MENGANALISIS DAGING...',
     onCancel: () {
       scanProvider.cancelAnalysis();
       AppLoadingOverlay.hide(token: overlayToken);

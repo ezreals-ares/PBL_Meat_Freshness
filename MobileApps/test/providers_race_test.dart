@@ -64,7 +64,7 @@ class _SlowOrNullClassifier implements MeatClassifierRepository {
   @override
   Future<({PredictionOutput? output, Failure? failure})> classify({
     required String imagePath,
-    required PredictionModelType modelType,
+    PredictionModelType modelType = PredictionModelType.svm,
     CancellationSignal? cancellation,
   }) async {
     if (gate != null) {
@@ -77,7 +77,7 @@ class _SlowOrNullClassifier implements MeatClassifierRepository {
       output: const PredictionOutput(
         label: 'fresh',
         confidence: 0.9,
-        modelType: PredictionModelType.netv2,
+        modelType: PredictionModelType.svm,
       ),
       failure: null,
     );
@@ -115,7 +115,7 @@ ClassificationResult _sampleRow(int id) {
     result: 'fresh',
     confidence: 0.9,
     createdAt: DateTime(2026, 12, 1, 10, id),
-    modelType: PredictionModelType.netv2,
+    modelType: PredictionModelType.svm,
   );
 }
 
@@ -190,7 +190,7 @@ void main() {
       output: const PredictionOutput(
         label: 'spoiled',
         confidence: 0.8,
-        modelType: PredictionModelType.netv2,
+        modelType: PredictionModelType.svm,
       ),
       failure: null,
     ));

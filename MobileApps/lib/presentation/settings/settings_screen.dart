@@ -4,12 +4,11 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import '../../domain/repositories/server_health_repository.dart';
 import '../providers/ftue_provider.dart';
-import '../providers/scan_provider.dart';
 import '../theme/theme.dart';
 import '../widgets/curved_app_bar.dart';
 import 'widgets/settings_cards.dart';
 
-/// Layar Pengaturan — preferensi model AI, status server, izin perangkat, dan panduan.
+/// Layar Pengaturan — status server, izin perangkat, dan panduan.
 class SettingsScreen extends StatefulWidget {
   final Future<({bool cameraGranted, bool galleryGranted})> Function()?
       loadPermissions;
@@ -194,7 +193,6 @@ class _SettingsScreenState extends State<SettingsScreen>
 
   @override
   Widget build(BuildContext context) {
-    final scanProvider = context.watch<ScanProvider>();
     final ftueProvider = Provider.of<FtueProvider?>(context);
     final isFtueEnabled = ftueProvider?.isFtueEnabled ?? _fallbackFtueEnabled;
 
@@ -232,16 +230,6 @@ class _SettingsScreenState extends State<SettingsScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SettingsSectionHeader(
-                      title: 'Preferensi Analisis AI',
-                      badgeText: 'MODEL',
-                    ),
-                    const SizedBox(height: 10),
-                    DefaultModelCard(
-                      selectedModel: scanProvider.selectedModel,
-                      onSelectModel: scanProvider.selectModel,
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
                     const SettingsSectionHeader(
                       title: 'Status Server AI',
                       badgeText: 'KONEKSI',

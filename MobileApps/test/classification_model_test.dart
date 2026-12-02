@@ -53,7 +53,7 @@ void main() {
       result: 'non_meat',
       confidence: 0.0,
       createdAt: DateTime(2026, 11, 28, 10, 0),
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
       isMeat: false,
       rejectionReason: 'Bukan objek daging.',
     );
@@ -80,5 +80,17 @@ void main() {
     expect(restored.modelType, isNull);
     expect(restored.probabilities, isNull);
     expect(restored.createdAt, DateTime.fromMillisecondsSinceEpoch(0));
+
+    final legacyNetv2Row = {
+      'id': 10,
+      'image_path': '/tmp/legacy_netv2.jpg',
+      'result': 'fresh',
+      'confidence': 0.88,
+      'created_at': '2026-11-20T10:00:00.000',
+      'model_used': 'netv2',
+    };
+    final legacyRestored = ClassificationModel.fromMap(legacyNetv2Row).toEntity();
+    expect(legacyRestored.modelType, isNull);
+    expect(legacyRestored.result, 'fresh');
   });
 }

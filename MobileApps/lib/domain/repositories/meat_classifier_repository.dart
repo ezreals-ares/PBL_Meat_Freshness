@@ -8,11 +8,11 @@ import '../models/prediction_output.dart';
 /// Domain mendefinisikan APA yang dibutuhkan — data layer yang menentukan
 /// BAGAIMANA inferensi dijalankan (FastAPI via Dio atau implementasi lain).
 abstract interface class MeatClassifierRepository {
-  /// Klasifikasi gambar dengan [modelType].
+  /// Klasifikasi gambar dengan [modelType] (default SVM).
   /// Berhasil → `output` terisi; gagal → `failure` terisi.
   Future<({PredictionOutput? output, Failure? failure})> classify({
     required String imagePath,
-    required PredictionModelType modelType,
+    PredictionModelType modelType = PredictionModelType.svm,
     CancellationSignal? cancellation,
   });
 }

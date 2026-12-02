@@ -56,7 +56,7 @@ void main() {
         result: 'half_fresh',
         confidence: 0.99,
         createdAt: DateTime(2026, 11, 20, 20, 45),
-        modelType: PredictionModelType.netv2,
+        modelType: PredictionModelType.svm,
       ),
     ]);
 
@@ -72,7 +72,7 @@ void main() {
 
     expect(find.text('HALF-FRESH'), findsOneWidget);
     expect(find.text('99% KEPERCAYAAN'), findsOneWidget);
-    expect(find.text('NETV2'), findsOneWidget);
+    expect(find.text('SVM'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -98,7 +98,7 @@ void main() {
         result: 'spoiled',
         confidence: 0.88,
         createdAt: DateTime(2026, 11, 20, 19, 10),
-        modelType: PredictionModelType.netv2,
+        modelType: PredictionModelType.svm,
       ),
     ]);
 
@@ -170,7 +170,7 @@ void main() {
         result: 'spoiled',
         confidence: 0.88,
         createdAt: DateTime(2026, 11, 20, 19, 10),
-        modelType: PredictionModelType.netv2,
+        modelType: PredictionModelType.svm,
       ),
     ]);
 

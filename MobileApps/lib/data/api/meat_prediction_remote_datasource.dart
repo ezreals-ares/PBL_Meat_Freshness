@@ -29,7 +29,7 @@ abstract class MeatPredictionRemoteDataSource {
 }
 
 /// Implementasi [MeatPredictionRemoteDataSource] menggunakan library [Dio]
-/// untuk mengirim gambar multipart ke `/predict/netv2` dan `/predict/svm`.
+/// untuk mengirim gambar multipart ke `/predict/svm`.
 class MeatPredictionRemoteDataSourceImpl
     implements MeatPredictionRemoteDataSource {
   static const Duration _minLlmReceiveTimeout = Duration(seconds: 45);

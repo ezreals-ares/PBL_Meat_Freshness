@@ -22,7 +22,6 @@ class ScanProvider extends ChangeNotifier {
 
   ScanState _scanState = ScanState.idle;
   String? _selectedImagePath;
-  PredictionModelType _selectedModel = PredictionModelType.netv2;
   ClassificationResult? _currentResult;
   String? _errorMessage;
   CancellationSignal? _activeCancellation;
@@ -38,7 +37,7 @@ class ScanProvider extends ChangeNotifier {
   bool get isBusy => _isCheckingConnection || isProcessing;
   int get requestGeneration => _requestGeneration;
   String? get selectedImagePath => _selectedImagePath;
-  PredictionModelType get selectedModel => _selectedModel;
+  PredictionModelType get selectedModel => PredictionModelType.svm;
   ClassificationResult? get currentResult => _currentResult;
   String? get errorMessage => _errorMessage;
 
@@ -69,13 +68,6 @@ class ScanProvider extends ChangeNotifier {
     _safeNotifyListeners();
   }
 
-  /// Pilih model klasifikasi AI (`netv2` atau `svm`).
-  void selectModel(PredictionModelType model) {
-    if (_selectedModel == model) return;
-    _selectedModel = model;
-    _safeNotifyListeners();
-  }
-
   /// Clear the current selection and go back to idle.
   void clearSelection() {
     _activeCancellation?.cancel();
@@ -103,7 +95,7 @@ class ScanProvider extends ChangeNotifier {
 
     final outcome = await _analyzeMeatUseCase(
       sourceImagePath: _selectedImagePath!,
-      modelType: _selectedModel,
+      modelType: PredictionModelType.svm,
       cancellation: signal,
     );
 
