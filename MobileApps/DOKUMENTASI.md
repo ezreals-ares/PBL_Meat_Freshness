@@ -79,8 +79,9 @@ MobileApps/
 │   ├── app.dart                           ← Root widget MaterialApp
 │   │
 │   ├── core/                              ← Fondasi murni Dart lintas layer
+│   │   ├── cancellation.dart              ← Sinyal pembatalan murni Dart (`CancellationSignal`)
 │   │   ├── constants.dart                 ← Konstanta global (label, threshold, disclaimer)
-│   │   ├── failures.dart                  ← Sealed class Failure (Network, Server, Local, Validation)
+│   │   ├── failures.dart                  ← Sealed class Failure (Network, Server, Local, Validation, Cancelled)
 │   │   └── format.dart                    ← Fungsi murni pemformatan tanggal
 │   │
 │   ├── data/                              ← Layer akses data (API, SQLite, Storage)
@@ -177,7 +178,7 @@ MobileApps/
 │   ├── images/
 │   │   └── hero_fresh_meat.jpg            ← Foto hero daging segar untuk Beranda
 │   └── model/                             ← Direktori asset model
-├── test/                                  ← Unit & widget tests (99 test)
+├── test/                                  ← Unit & widget tests (105 test)
 │   ├── analyze_meat_usecase_test.dart
 │   ├── ask_ai_section_test.dart
 │   ├── capture_screen_test.dart
@@ -190,6 +191,7 @@ MobileApps/
 │   ├── prediction_response_model_test.dart
 │   ├── redesign_screens_test.dart
 │   ├── remote_meat_classifier_repository_test.dart
+│   ├── scan_cancel_flow_test.dart
 │   ├── settings_screen_test.dart
 │   ├── sqlite_classification_repository_test.dart
 │   └── widget_test.dart
@@ -603,7 +605,7 @@ Terletak di `lib/presentation/widgets/`:
 - [x] **Live camera viewfinder & pintasan unggah Beranda** — `CaptureScreen` mengaktifkan pratinjau kamera langsung (`CaptureCameraService` + `camera`), tombol flash, tap-to-focus, dan tombol galeri ringkas; kartu **UNGGAH** di `HomeScreen` langsung membuka galeri lalu `PreviewScreen` via `scan_flow_helper.dart`
 - [x] **FTUE Coach Marks interaktif** — `CoachMarkOverlay` & `FtueProvider` memandu pengguna baru di Beranda (4 langkah), Pindai (3 langkah), dan Riwayat (3 langkah), disertai switch aktif/nonaktif dan tombol **Ulangi Panduan** di `SettingsScreen`
 - [x] **Validasi non-daging (Opsi C) & pembersihan *orphan image*** — `isMeat: false` ditolak di `ResultScreen` tanpa disimpan ke SQLite
-- [x] Unit & widget tests (`99/99` lulus) + E2E Appium (`AutomationTest/`, `4/4` spec lulus) + FastAPI unittest (`22/22` OK)
+- [x] Unit & widget tests (`105/105` lulus) + E2E Appium (`AutomationTest/`, `4/4` spec lulus) + FastAPI unittest (`22/22` OK)
 - [x] Verifikasi `flutter analyze` bersih (`No issues found!`)
 
 ### 🚧 Masih TODO
@@ -637,8 +639,8 @@ Terletak di `lib/presentation/widgets/`:
 |---|--------|--------|------------------------|
 | 5 | ~~**Kolom pencarian riwayat**~~ — **✅ Disederhanakan.** Fitur *search bar* dan ikon filter kanan dihapus sesuai desain terbaru agar fokus pada 4 filter chip status (`SEMUA`, `SEGAR`, `SETENGAH SEGAR`, `BUSUK`). | `lib/presentation/history/history_screen.dart`, `lib/presentation/providers/history_provider.dart` | Penyaringan riwayat menggunakan 4 filter status. |
 | 6 | ~~**Kebocoran file gambar (*orphan files*)**~~ — **✅ Selesai.** `AnalyzeMeatUseCase` mengklasifikasi langsung dari file sumber sehingga API gagal maupun non-daging tidak pernah menulis salinan gambar, dan menghapus salinan bila `save()` SQLite gagal; `SqliteClassificationRepository.delete(id)` & `deleteAll()` juga membersihkan file gambar lokal terkait via `ImageStorageRepository`. | `lib/domain/usecases/analyze_meat_usecase.dart`, `lib/data/repositories/sqlite_classification_repository.dart`, `lib/data/db/classification_dao.dart` | Pembersihan file gambar lokal sudah tersinkronisasi penuh dengan siklus hidup data SQLite. |
-| 7 | **Loading overlay belum memblokir tombol Back & cancel request** — menekan Back saat proses analisis bisa mem-pop `PreviewScreen` dan memicu navigasi route yang salah. | `lib/presentation/widgets/loading_overlay.dart`, `lib/presentation/capture/capture_screen.dart` | Bungkus overlay dengan `PopScope(canPop: false)` atau tambahkan mekanisme `CancelToken` Dio. |
-| 8 | **Tombol `PINDAI LAGI` salah arah saat dibuka dari Riwayat** — `Navigator.pop(context)` mengembalikan user ke `HistoryScreen`, bukan ke `CaptureScreen`. | `lib/presentation/result/result_screen.dart`, `lib/presentation/history/history_screen.dart` | Arahkan `PINDAI LAGI` untuk kembali ke root lalu berpindah ke tab `PINDAI` (atau bedakan argumen asal navigasi). |
+| 7 | ~~**Loading overlay belum memblokir tombol Back & cancel request**~~ — **✅ Selesai.** `PreviewScreen` dibungkus `PopScope` (Back saat analisis = batalkan), overlay `AppLoadingOverlay` memiliki tombol **BATALKAN**, dan pembatalan diteruskan lewat `CancellationSignal` (murni Dart) → `CancelToken` Dio. Hasil yang dibatalkan tidak menulis storage/SQLite (`CancelledFailure`), dan navigasi hasil memakai context route Pratinjau sehingga tidak lagi mengganti route root. | `lib/core/cancellation.dart`, `lib/presentation/widgets/loading_overlay.dart`, `lib/presentation/preview/preview_screen.dart`, `lib/presentation/capture/scan_flow_helper.dart`, `lib/presentation/providers/scan_provider.dart`, `lib/domain/usecases/analyze_meat_usecase.dart`, `lib/data/api/meat_prediction_remote_datasource.dart` | Pembatalan analisis sudah terintegrasi end-to-end. |
+| 8 | ~~**Tombol `PINDAI LAGI` salah arah saat dibuka dari Riwayat**~~ — **✅ Selesai.** `ResultScreen` menerima callback `onScanAgain`; `PINDAI LAGI`/`AMBIL ULANG FOTO` kembali ke root lalu berpindah ke tab **PINDAI** (dari Riwayat via `HistoryScreen.onRequestScan`, dari Beranda via `onNavigateToTab(1)`). | `lib/presentation/result/result_screen.dart`, `lib/presentation/result/widgets/non_meat_rejection_view.dart`, `lib/presentation/history/history_screen.dart`, `lib/presentation/shell_screen.dart`, `lib/presentation/home/home_screen.dart` | Navigasi PINDAI LAGI konsisten dari semua asal. |
 | 9 | ~~**`deleteAll()` belum ada di UI & pilih banyak riwayat**~~ — **✅ Selesai.** `HistoryScreen` kini menyediakan bar **PILIH / PILIH SEMUA**, **HAPUS TERPILIH**, dan **HAPUS SEMUA** beserta konfirmasi; tombol `EKSPOR` tetap placeholder. | `lib/presentation/history/history_screen.dart`, `lib/presentation/providers/history_provider.dart` | Tinggal implementasikan ekspor CSV/PDF jika dibutuhkan. |
 
 ### 🟡 P2 — UX, Performa & Keandalan Lapangan
