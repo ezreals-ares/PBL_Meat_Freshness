@@ -1,12 +1,55 @@
+import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import '../../data/api/api_endpoints.dart';
 import '../preview/preview_screen.dart';
 import '../providers/history_provider.dart';
 import '../providers/scan_provider.dart';
 import '../result/result_screen.dart';
 import '../theme/result_ui_ext.dart';
 import '../widgets/loading_overlay.dart';
+
+/// Mengecek keterjangkauan host backend/internet secara cepat sebelum menampilkan overlay loading.
+Future<bool> hasServerConnection({String baseUrl = ApiEndpoints.baseUrl}) async {
+  final uri = Uri.tryParse(baseUrl.trim());
+  if (uri == null || uri.host.isEmpty) {
+    return true;
+  }
+
+  final port = uri.hasPort ? uri.port : (uri.scheme == 'https' ? 443 : 80);
+  try {
+    final socket = await Socket.connect(
+      uri.host,
+      port,
+      timeout: const Duration(seconds: 2),
+    );
+    socket.destroy();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+void _showTopErrorSnackBar(BuildContext context, String message) {
+  final messenger = ScaffoldMessenger.of(context);
+  final media = MediaQuery.of(context);
+  final bottomMargin = math.max(
+    16.0,
+    media.size.height - media.padding.top - 160.0,
+  );
+
+  messenger
+    ..clearSnackBars()
+    ..showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        margin: EdgeInsets.fromLTRB(16, 0, 16, bottomMargin),
+        content: Text(message),
+      ),
+    );
+}
 
 /// Memilih gambar daging dari galeri perangkat dengan kompresi standar.
 Future<String?> pickMeatImageFromGallery({ImagePicker? picker}) async {
@@ -23,6 +66,7 @@ Future<void> openMeatPreviewAndAnalyze(
   BuildContext context,
   String imagePath, {
   VoidCallback? onScanAgain,
+  Future<bool> Function()? checkConnection,
 }) async {
   final scanProvider = context.read<ScanProvider>();
   scanProvider.selectImage(imagePath);
@@ -35,27 +79,54 @@ Future<void> openMeatPreviewAndAnalyze(
         onAnalyze: () => startMeatAnalysis(
           previewContext,
           onScanAgain: onScanAgain,
+          checkConnection: checkConnection,
         ),
       ),
     ),
   );
 }
 
+bool _isCheckingConnection = false;
+
 /// Menjalankan analisis AI dari [PreviewScreen] lalu mengarahkan ke [ResultScreen].
 Future<void> startMeatAnalysis(
   BuildContext context, {
   VoidCallback? onScanAgain,
+  Future<bool> Function()? checkConnection,
 }) async {
   final scanProvider = context.read<ScanProvider>();
+  if (_isCheckingConnection || scanProvider.isProcessing) return;
+
+  _isCheckingConnection = true;
+  final bool isConnected;
+  try {
+    isConnected = await (checkConnection ?? hasServerConnection)();
+  } finally {
+    _isCheckingConnection = false;
+  }
+  if (!context.mounted) return;
+  if (!isConnected) {
+    _showTopErrorSnackBar(
+      context,
+      'Tidak ada koneksi internet. Periksa jaringan Anda lalu coba lagi.',
+    );
+    return;
+  }
 
   AppLoadingOverlay.show(
     context,
     text: 'MENGANALISIS (${scanProvider.selectedModel.shortName})...',
-    onCancel: scanProvider.cancelAnalysis,
+    onCancel: () {
+      AppLoadingOverlay.hide();
+      scanProvider.cancelAnalysis();
+    },
   );
 
-  await scanProvider.analyzeImage();
-  AppLoadingOverlay.hide();
+  try {
+    await scanProvider.analyzeImage();
+  } finally {
+    AppLoadingOverlay.hide();
+  }
 
   if (!context.mounted) return;
 
@@ -65,7 +136,6 @@ Future<void> startMeatAnalysis(
   }
 
   final nav = Navigator.of(context);
-  final messenger = ScaffoldMessenger.of(context);
 
   if (scanProvider.scanState == ScanState.success &&
       scanProvider.currentResult != null) {
@@ -81,12 +151,9 @@ Future<void> startMeatAnalysis(
       ),
     );
   } else {
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          scanProvider.errorMessage ?? 'Analisis gagal. Coba lagi.',
-        ),
-      ),
+    _showTopErrorSnackBar(
+      context,
+      scanProvider.errorMessage ?? 'Analisis gagal. Coba lagi.',
     );
   }
 }

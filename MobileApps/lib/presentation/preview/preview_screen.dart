@@ -7,6 +7,7 @@ import '../providers/scan_provider.dart';
 import '../theme/result_ui_ext.dart';
 import '../theme/theme.dart';
 import '../widgets/curved_app_bar.dart';
+import '../widgets/loading_overlay.dart';
 import '../widgets/pressable_scale.dart';
 
 class PreviewScreen extends StatelessWidget {
@@ -27,6 +28,7 @@ class PreviewScreen extends StatelessWidget {
       canPop: !scanProvider.isProcessing,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && scanProvider.isProcessing) {
+          AppLoadingOverlay.hide();
           scanProvider.cancelAnalysis();
         }
       },
@@ -106,13 +108,15 @@ class PreviewScreen extends StatelessWidget {
                         text:
                             'ANALISIS (${scanProvider.selectedModel.shortName})',
                         icon: Icons.science_rounded,
-                        onPressed: onAnalyze,
+                        onPressed: scanProvider.isProcessing ? null : onAnalyze,
                       ),
                       const SizedBox(height: 10),
                       _SecondaryGhostButton(
                         text: 'PILIH FOTO LAIN',
                         icon: Icons.photo_library_outlined,
-                        onPressed: () => Navigator.of(context).pop(),
+                        onPressed: scanProvider.isProcessing
+                            ? null
+                            : () => Navigator.of(context).pop(),
                       ),
                     ],
                   ),
@@ -274,7 +278,7 @@ class _ModelOptionCard extends StatelessWidget {
 class _GoldenPrimaryButton extends StatelessWidget {
   final String text;
   final IconData icon;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   const _GoldenPrimaryButton({
     required this.text,
@@ -284,45 +288,52 @@ class _GoldenPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PressableScale(
-      pressedScale: 0.98,
-      mediumHaptic: true,
-      onTap: onPressed,
-      child: Container(
-        height: 54,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: AppColors.accent,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          boxShadow: [AppShadows.glow(AppColors.accent, alpha: 0.35)],
-        ),
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 20, color: AppColors.onAccent),
-                const SizedBox(width: 8),
-                Text(
-                  text,
-                  style: AppTextStyles.labelLg.copyWith(
-                    color: AppColors.onAccent,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                const Icon(
-                  Icons.arrow_forward_rounded,
-                  size: 18,
+    final handler = onPressed;
+    final button = Container(
+      height: 54,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: AppColors.accent,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        boxShadow: [AppShadows.glow(AppColors.accent, alpha: 0.35)],
+      ),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 20, color: AppColors.onAccent),
+              const SizedBox(width: 8),
+              Text(
+                text,
+                style: AppTextStyles.labelLg.copyWith(
                   color: AppColors.onAccent,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.5,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 6),
+              const Icon(
+                Icons.arrow_forward_rounded,
+                size: 18,
+                color: AppColors.onAccent,
+              ),
+            ],
           ),
         ),
       ),
+    );
+
+    if (handler == null) {
+      return Opacity(opacity: 0.65, child: button);
+    }
+
+    return PressableScale(
+      pressedScale: 0.98,
+      mediumHaptic: true,
+      onTap: handler,
+      child: button,
     );
   }
 }
@@ -330,7 +341,7 @@ class _GoldenPrimaryButton extends StatelessWidget {
 class _SecondaryGhostButton extends StatelessWidget {
   final String text;
   final IconData icon;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   const _SecondaryGhostButton({
     required this.text,

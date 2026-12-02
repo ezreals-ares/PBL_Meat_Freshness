@@ -29,6 +29,7 @@ class ApiEndpoints {
     defaultValue: 30,
   );
   static const Duration timeout = Duration(seconds: _timeoutSeconds);
+  static const Duration connectTimeout = Duration(seconds: 10);
 
   /// Menormalisasi [raw] (trim + hapus trailing slash) dan memastikan
   /// `API_BASE_URL` sudah diisi serta memiliki skema `http`/`https` dan host valid.

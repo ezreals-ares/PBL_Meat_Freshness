@@ -44,11 +44,15 @@ class AppLoadingOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.textPrimary.withValues(alpha: 0.45),
-      alignment: Alignment.center,
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+    return Stack(
+      children: [
+        ModalBarrier(
+          dismissible: false,
+          color: AppColors.textPrimary.withValues(alpha: 0.45),
+        ),
+        Center(
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
           vertical: AppSpacing.xl,
@@ -113,6 +117,8 @@ class AppLoadingOverlay extends StatelessWidget {
           ],
         ),
       ),
+      ),
+      ],
     );
   }
 }
