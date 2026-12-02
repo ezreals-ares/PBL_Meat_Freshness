@@ -14,18 +14,27 @@ class AppLoadingOverlay extends StatelessWidget {
 
   // ─── Overlay management ───────────────────────────────────
   static OverlayEntry? _overlayEntry;
+  static int _activeToken = 0;
 
   /// Apakah loading overlay sedang tampil.
   static bool get isShowing => _overlayEntry != null;
 
-  /// Tampilkan loading overlay di atas layar aktif.
-  static void show(
+  /// Tampilkan loading overlay di atas layar aktif dan kembalikan token generasi overlay.
+  static int show(
     BuildContext context, {
     String text = 'MENGANALISIS GAMBAR...',
     VoidCallback? onCancel,
   }) {
-    if (_overlayEntry != null) return;
-    _overlayEntry = OverlayEntry(
+    final previous = _overlayEntry;
+    _overlayEntry = null;
+    if (previous != null) {
+      try {
+        previous.remove();
+      } catch (_) {}
+    }
+
+    final token = ++_activeToken;
+    final entry = OverlayEntry(
       builder: (_) => Positioned.fill(
         child: Material(
           color: Colors.transparent,
@@ -33,13 +42,21 @@ class AppLoadingOverlay extends StatelessWidget {
         ),
       ),
     );
-    Overlay.of(context).insert(_overlayEntry!);
+    _overlayEntry = entry;
+    Overlay.of(context).insert(entry);
+    return token;
   }
 
-  /// Sembunyikan loading overlay.
-  static void hide() {
-    _overlayEntry?.remove();
+  /// Sembunyikan loading overlay; bila [token] diberikan, abaikan jika bukan token aktif.
+  static void hide({int? token}) {
+    if (token != null && token != _activeToken) return;
+    final entry = _overlayEntry;
     _overlayEntry = null;
+    if (entry != null) {
+      try {
+        entry.remove();
+      } catch (_) {}
+    }
   }
 
   @override

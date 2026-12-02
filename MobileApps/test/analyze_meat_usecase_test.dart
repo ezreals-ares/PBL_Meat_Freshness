@@ -63,10 +63,15 @@ class _FakeMeatClassifierRepository implements MeatClassifierRepository {
 class _FakeClassificationRepository implements ClassificationRepository {
   ClassificationResult? lastSaved;
   Failure? saveFailureToReturn;
+  final List<int> deletedIds = [];
+  Future<void> Function()? onSaveStarted;
 
   @override
   Future<({ClassificationResult? result, Failure? failure})> save(
       ClassificationResult result) async {
+    if (onSaveStarted != null) {
+      await onSaveStarted!();
+    }
     if (saveFailureToReturn != null) {
       return (result: null, failure: saveFailureToReturn);
     }
@@ -82,7 +87,13 @@ class _FakeClassificationRepository implements ClassificationRepository {
           );
 
   @override
-  Future<Failure?> delete(int id) async => null;
+  Future<Failure?> delete(int id) async {
+    deletedIds.add(id);
+    if (lastSaved?.id == id) {
+      lastSaved = null;
+    }
+    return null;
+  }
 
   @override
   Future<Failure?> deleteAll() async => null;
@@ -294,6 +305,31 @@ void main() {
     expect(outcome.result, isNull);
     expect(outcome.failure, isA<CancelledFailure>());
     expect(fakeImageStorage.saveCalls, 0);
+    expect(fakeClassificationRepo.lastSaved, isNull);
+  });
+
+  test(
+      'AnalyzeMeatUseCase me-rollback baris DB saat pembatalan terjadi selama save() SQLite',
+      () async {
+    fakeClassifier.nextOutput = const PredictionOutput(
+      label: 'fresh',
+      confidence: 0.93,
+      modelType: PredictionModelType.svm,
+    );
+    final signal = CancellationSignal();
+    fakeClassificationRepo.onSaveStarted = () async {
+      signal.cancel();
+    };
+
+    final outcome = await useCase(
+      sourceImagePath: '/tmp/camera.jpg',
+      modelType: PredictionModelType.svm,
+      cancellation: signal,
+    );
+
+    expect(outcome.result, isNull);
+    expect(outcome.failure, isA<CancelledFailure>());
+    expect(fakeClassificationRepo.deletedIds, [42]);
     expect(fakeClassificationRepo.lastSaved, isNull);
   });
 }

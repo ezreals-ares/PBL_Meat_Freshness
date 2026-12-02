@@ -23,13 +23,14 @@ class PreviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scanProvider = context.watch<ScanProvider>();
+    final isBusy = scanProvider.isBusy;
 
     return PopScope(
-      canPop: !scanProvider.isProcessing,
+      canPop: !isBusy,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && scanProvider.isProcessing) {
-          AppLoadingOverlay.hide();
+        if (!didPop && isBusy) {
           scanProvider.cancelAnalysis();
+          AppLoadingOverlay.hide();
         }
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -102,19 +103,19 @@ class PreviewScreen extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _buildModelSelector(scanProvider),
+                      _buildModelSelector(scanProvider, isBusy),
                       const SizedBox(height: 16),
                       _GoldenPrimaryButton(
                         text:
                             'ANALISIS (${scanProvider.selectedModel.shortName})',
                         icon: Icons.science_rounded,
-                        onPressed: scanProvider.isProcessing ? null : onAnalyze,
+                        onPressed: isBusy ? null : onAnalyze,
                       ),
                       const SizedBox(height: 10),
                       _SecondaryGhostButton(
                         text: 'PILIH FOTO LAIN',
                         icon: Icons.photo_library_outlined,
-                        onPressed: scanProvider.isProcessing
+                        onPressed: isBusy
                             ? null
                             : () => Navigator.of(context).pop(),
                       ),
@@ -151,7 +152,7 @@ class PreviewScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildModelSelector(ScanProvider scanProvider) {
+  Widget _buildModelSelector(ScanProvider scanProvider, bool isBusy) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -177,10 +178,12 @@ class PreviewScreen extends StatelessWidget {
                       ? Icons.hub_rounded
                       : Icons.tune_rounded,
                   isSelected: isSelected,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    scanProvider.selectModel(model);
-                  },
+                  onTap: isBusy
+                      ? null
+                      : () {
+                          HapticFeedback.selectionClick();
+                          scanProvider.selectModel(model);
+                        },
                 ),
               ),
             );
@@ -196,7 +199,7 @@ class _ModelOptionCard extends StatelessWidget {
   final String subtitle;
   final IconData icon;
   final bool isSelected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _ModelOptionCard({
     required this.title,

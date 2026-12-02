@@ -33,10 +33,20 @@ abstract class MeatPredictionRemoteDataSource {
 class MeatPredictionRemoteDataSourceImpl
     implements MeatPredictionRemoteDataSource {
   static const Duration _minLlmReceiveTimeout = Duration(seconds: 45);
+  static const Duration _healthTimeout = Duration(seconds: 5);
 
   final Dio _dio;
 
   MeatPredictionRemoteDataSourceImpl({required this._dio});
+
+  Duration _boundedHealthTimeout(Duration? configured) {
+    if (configured != null &&
+        configured > Duration.zero &&
+        configured < _healthTimeout) {
+      return configured;
+    }
+    return _healthTimeout;
+  }
 
   @override
   Future<PredictionResponseModel> predict({
@@ -107,18 +117,24 @@ class MeatPredictionRemoteDataSourceImpl
   @override
   Future<void> checkHealth() async {
     try {
-      final response = await _dio.get<dynamic>(ApiEndpoints.health);
+      final response = await _dio.get<dynamic>(
+        ApiEndpoints.health,
+        options: Options(
+          sendTimeout: _boundedHealthTimeout(_dio.options.sendTimeout),
+          receiveTimeout: _boundedHealthTimeout(_dio.options.receiveTimeout),
+        ),
+      );
       final statusCode = response.statusCode;
       if (statusCode == null || statusCode < 200 || statusCode >= 300) {
         throw NetworkException(
-          _extractErrorMessage(response, statusCode),
+          _extractErrorMessage(response, statusCode, isPrediction: false),
           statusCode: statusCode,
         );
       }
     } on AppException {
       rethrow;
     } on DioException catch (e) {
-      throw _mapDioException(e);
+      throw _mapDioException(e, isPrediction: false);
     } catch (e) {
       throw InferenceException('Gagal memeriksa status server.', e);
     }
@@ -162,7 +178,7 @@ class MeatPredictionRemoteDataSourceImpl
     } on AppException {
       rethrow;
     } on DioException catch (e) {
-      throw _mapDioException(e);
+      throw _mapDioException(e, isPrediction: false);
     } catch (e) {
       throw InferenceException(
         'Terjadi kesalahan saat memproses konsultasi Gemini AI.',
@@ -171,7 +187,7 @@ class MeatPredictionRemoteDataSourceImpl
     }
   }
 
-  AppException _mapDioException(DioException e) {
+  AppException _mapDioException(DioException e, {bool isPrediction = true}) {
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
@@ -189,7 +205,11 @@ class MeatPredictionRemoteDataSourceImpl
       case DioExceptionType.badResponse:
         final statusCode = e.response?.statusCode;
         return NetworkException(
-          _extractErrorMessage(e.response, statusCode),
+          _extractErrorMessage(
+            e.response,
+            statusCode,
+            isPrediction: isPrediction,
+          ),
           statusCode: statusCode,
           originalError: e,
         );
@@ -204,20 +224,32 @@ class MeatPredictionRemoteDataSourceImpl
           originalError: e,
         );
       case DioExceptionType.unknown:
-        if (e.error is SocketException) {
+        if (e.error is HandshakeException || e.error is TlsException) {
+          return NetworkException(
+            'Koneksi aman (SSL/TLS) ke server gagal. Periksa jaringan atau sertifikat server.',
+            originalError: e,
+          );
+        }
+        if (e.error is SocketException || e.error is HttpException) {
           return NetworkException(
             'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
             originalError: e,
           );
         }
         return InferenceException(
-          'Gagal memproses prediksi dari server.',
+          isPrediction
+              ? 'Gagal memproses prediksi dari server.'
+              : 'Permintaan ke server gagal diproses.',
           e,
         );
     }
   }
 
-  String _extractErrorMessage(Response<dynamic>? response, int? statusCode) {
+  String _extractErrorMessage(
+    Response<dynamic>? response,
+    int? statusCode, {
+    bool isPrediction = true,
+  }) {
     final data = response?.data;
     if (data is Map<String, dynamic>) {
       final detail = data['detail'];
@@ -228,13 +260,19 @@ class MeatPredictionRemoteDataSourceImpl
 
     switch (statusCode) {
       case 400:
-        return 'File bukan gambar yang valid.';
+        return isPrediction
+            ? 'File bukan gambar yang valid.'
+            : 'Permintaan tidak valid.';
       case 401:
         return 'Autentikasi API gagal. Periksa konfigurasi API key.';
       case 403:
-        return 'Akses ke layanan prediksi ditolak.';
+        return isPrediction
+            ? 'Akses ke layanan prediksi ditolak.'
+            : 'Akses ke layanan ditolak.';
       case 413:
-        return 'Ukuran gambar terlalu besar (maksimal 10MB).';
+        return isPrediction
+            ? 'Ukuran gambar terlalu besar (maksimal 10MB).'
+            : 'Ukuran data permintaan terlalu besar.';
       case 422:
         return 'Permintaan tidak valid oleh server.';
       case 429:

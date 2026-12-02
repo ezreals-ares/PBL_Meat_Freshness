@@ -41,7 +41,7 @@ class RemoteMeatClassifierRepository implements MeatClassifierRepository {
         imagePath: imagePath,
         cancellation: cancellation,
       );
-      return (output: model.toEntity(), failure: null);
+      return (output: model.toEntity(fallbackModelType: modelType), failure: null);
     } on RequestCancelledException {
       return (output: null, failure: const CancelledFailure());
     } on NetworkException catch (e, stackTrace) {

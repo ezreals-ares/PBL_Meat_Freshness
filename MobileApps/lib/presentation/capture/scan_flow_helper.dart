@@ -1,36 +1,15 @@
-import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
-import '../../data/api/api_endpoints.dart';
+import '../../core/failures.dart';
+import '../../domain/repositories/server_health_repository.dart';
 import '../preview/preview_screen.dart';
 import '../providers/history_provider.dart';
 import '../providers/scan_provider.dart';
 import '../result/result_screen.dart';
 import '../theme/result_ui_ext.dart';
 import '../widgets/loading_overlay.dart';
-
-/// Mengecek keterjangkauan host backend/internet secara cepat sebelum menampilkan overlay loading.
-Future<bool> hasServerConnection({String baseUrl = ApiEndpoints.baseUrl}) async {
-  final uri = Uri.tryParse(baseUrl.trim());
-  if (uri == null || uri.host.isEmpty) {
-    return true;
-  }
-
-  final port = uri.hasPort ? uri.port : (uri.scheme == 'https' ? 443 : 80);
-  try {
-    final socket = await Socket.connect(
-      uri.host,
-      port,
-      timeout: const Duration(seconds: 2),
-    );
-    socket.destroy();
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
 
 void _showTopErrorSnackBar(BuildContext context, String message) {
   final messenger = ScaffoldMessenger.of(context);
@@ -86,8 +65,6 @@ Future<void> openMeatPreviewAndAnalyze(
   );
 }
 
-bool _isCheckingConnection = false;
-
 /// Menjalankan analisis AI dari [PreviewScreen] lalu mengarahkan ke [ResultScreen].
 Future<void> startMeatAnalysis(
   BuildContext context, {
@@ -95,16 +72,32 @@ Future<void> startMeatAnalysis(
   Future<bool> Function()? checkConnection,
 }) async {
   final scanProvider = context.read<ScanProvider>();
-  if (_isCheckingConnection || scanProvider.isProcessing) return;
+  if (scanProvider.isBusy) return;
 
-  _isCheckingConnection = true;
+  final checkGeneration = scanProvider.requestGeneration;
+  scanProvider.setCheckingConnection(true);
   final bool isConnected;
   try {
-    isConnected = await (checkConnection ?? hasServerConnection)();
+    if (checkConnection != null) {
+      isConnected = await checkConnection();
+    } else {
+      final healthRepo = Provider.of<ServerHealthRepository?>(
+        context,
+        listen: false,
+      );
+      if (healthRepo != null) {
+        final health = await healthRepo.checkHealth();
+        isConnected = health.failure is! NetworkFailure;
+      } else {
+        isConnected = true;
+      }
+    }
   } finally {
-    _isCheckingConnection = false;
+    scanProvider.setCheckingConnection(false);
   }
-  if (!context.mounted) return;
+  if (!context.mounted || scanProvider.requestGeneration != checkGeneration) {
+    return;
+  }
   if (!isConnected) {
     _showTopErrorSnackBar(
       context,
@@ -113,22 +106,27 @@ Future<void> startMeatAnalysis(
     return;
   }
 
-  AppLoadingOverlay.show(
+  late final int overlayToken;
+  overlayToken = AppLoadingOverlay.show(
     context,
     text: 'MENGANALISIS (${scanProvider.selectedModel.shortName})...',
     onCancel: () {
-      AppLoadingOverlay.hide();
       scanProvider.cancelAnalysis();
+      AppLoadingOverlay.hide(token: overlayToken);
     },
   );
 
+  final analysisFuture = scanProvider.analyzeImage();
+  final myGeneration = scanProvider.requestGeneration;
   try {
-    await scanProvider.analyzeImage();
+    await analysisFuture;
   } finally {
-    AppLoadingOverlay.hide();
+    AppLoadingOverlay.hide(token: overlayToken);
   }
 
-  if (!context.mounted) return;
+  if (!context.mounted || scanProvider.requestGeneration != myGeneration) {
+    return;
+  }
 
   if (scanProvider.scanState == ScanState.imageSelected ||
       scanProvider.scanState == ScanState.idle) {

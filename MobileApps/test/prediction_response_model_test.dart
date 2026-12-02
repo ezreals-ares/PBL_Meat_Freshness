@@ -118,4 +118,35 @@ void main() {
     expect(entity.rejectionReason, isNull);
     expect(entity.meatCoverage, isNull);
   });
+
+  test('PredictionResponseModel melakukan clamp confidence & menjaga fallbackModelType',
+      () {
+    final high = PredictionResponseModel.fromJson({
+      'label': 'fresh',
+      'confidence': 1.5,
+      'probabilities': {'fresh': 1.2, 'spoiled': -0.4},
+    }).toEntity(fallbackModelType: PredictionModelType.svm);
+
+    expect(high.confidence, 1.0);
+    expect(high.probabilities['fresh'], 1.0);
+    expect(high.probabilities['spoiled'], 0.0);
+    expect(high.modelType, PredictionModelType.svm);
+
+    final neg = PredictionResponseModel.fromJson({
+      'model': 'unknown',
+      'label': 'spoiled',
+      'confidence': -0.25,
+    }).toEntity(fallbackModelType: PredictionModelType.svm);
+
+    expect(neg.confidence, 0.0);
+    expect(neg.modelType, PredictionModelType.svm);
+
+    final nan = PredictionResponseModel.fromJson({
+      'label': 'fresh',
+      'confidence': double.nan,
+    }).toEntity();
+
+    expect(nan.confidence, 0.0);
+    expect(nan.modelType, PredictionModelType.netv2);
+  });
 }

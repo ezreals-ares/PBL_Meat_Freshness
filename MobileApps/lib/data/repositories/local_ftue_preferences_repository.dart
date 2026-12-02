@@ -42,11 +42,26 @@ class LocalFtuePreferencesRepository implements FtuePreferencesRepository {
 
   @override
   Future<void> save(FtuePreferences preferences) async {
+    File? tempFile;
     try {
       final file = await _getPreferencesFile();
       await file.parent.create(recursive: true);
-      await file.writeAsString(jsonEncode(preferences.toJson()), flush: true);
+      tempFile = File(
+        '${file.path}.tmp.${DateTime.now().microsecondsSinceEpoch}',
+      );
+      await tempFile.writeAsString(
+        jsonEncode(preferences.toJson()),
+        flush: true,
+      );
+      await tempFile.rename(file.path);
     } catch (_) {
+      if (tempFile != null) {
+        try {
+          if (await tempFile.exists()) {
+            await tempFile.delete();
+          }
+        } catch (_) {}
+      }
       // Abaikan kegagalan I/O atau MissingPluginException di lingkungan uji.
     }
   }

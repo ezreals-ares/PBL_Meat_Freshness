@@ -10,11 +10,13 @@ import 'package:meatfresh_ai/domain/models/prediction_output.dart';
 import 'package:meatfresh_ai/domain/repositories/classification_repository.dart';
 import 'package:meatfresh_ai/domain/repositories/image_storage_repository.dart';
 import 'package:meatfresh_ai/domain/repositories/meat_classifier_repository.dart';
+import 'package:meatfresh_ai/domain/repositories/server_health_repository.dart';
 import 'package:meatfresh_ai/domain/usecases/analyze_meat_usecase.dart';
 import 'package:meatfresh_ai/presentation/capture/scan_flow_helper.dart';
 import 'package:meatfresh_ai/presentation/preview/preview_screen.dart';
 import 'package:meatfresh_ai/presentation/providers/history_provider.dart';
 import 'package:meatfresh_ai/presentation/providers/scan_provider.dart';
+import 'package:meatfresh_ai/presentation/result/result_screen.dart';
 import 'package:meatfresh_ai/presentation/theme/theme.dart';
 import 'package:meatfresh_ai/presentation/widgets/loading_overlay.dart';
 import 'package:provider/provider.dart';
@@ -100,6 +102,33 @@ class _CountingImageStorageRepository implements ImageStorageRepository {
   }
 }
 
+class _FakeServerHealthRepository implements ServerHealthRepository {
+  Failure? failureToReturn;
+  int checkCalls = 0;
+
+  @override
+  Future<({Failure? failure, int? latencyMs})> checkHealth() async {
+    checkCalls++;
+    return (failure: failureToReturn, latencyMs: 12);
+  }
+}
+
+class _UnwindRaceFakeClassifierRepository implements MeatClassifierRepository {
+  final List<Completer<({PredictionOutput? output, Failure? failure})>>
+      completers = [];
+
+  @override
+  Future<({PredictionOutput? output, Failure? failure})> classify({
+    required String imagePath,
+    required PredictionModelType modelType,
+    CancellationSignal? cancellation,
+  }) {
+    final completer = Completer<({PredictionOutput? output, Failure? failure})>();
+    completers.add(completer);
+    return completer.future;
+  }
+}
+
 void main() {
   void setNarrowPhoneViewport(WidgetTester tester) {
     tester.view.physicalSize = const Size(360, 800);
@@ -115,10 +144,13 @@ void main() {
   Widget buildHarness({
     required ScanProvider scanProvider,
     required HistoryProvider historyProvider,
+    ServerHealthRepository? serverHealthRepository,
     Future<bool> Function()? checkConnection,
   }) {
     return MultiProvider(
       providers: [
+        if (serverHealthRepository != null)
+          Provider<ServerHealthRepository>.value(value: serverHealthRepository),
         ChangeNotifierProvider.value(value: scanProvider),
         ChangeNotifierProvider.value(value: historyProvider),
       ],
@@ -319,6 +351,119 @@ void main() {
     final snackBarTextRect = tester.getRect(noNetFinder);
     final analyzeBtnRect = tester.getRect(find.text('ANALISIS (NETV2)'));
     expect(snackBarTextRect.bottom, lessThan(analyzeBtnRect.top));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'Batal lalu langsung analisis ulang: unwind request ke-1 tidak menutup overlay request ke-2 maupun memicu SnackBar palsu',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+    final classificationRepo = _CountingClassificationRepository();
+    final imageStorageRepo = _CountingImageStorageRepository();
+    final raceClassifier = _UnwindRaceFakeClassifierRepository();
+    final scanProvider = ScanProvider(
+      analyzeMeatUseCase: AnalyzeMeatUseCase(
+        imageStorageRepository: imageStorageRepo,
+        classifierRepository: raceClassifier,
+        classificationRepository: classificationRepo,
+      ),
+    );
+    final historyProvider = HistoryProvider(repository: classificationRepo);
+
+    await tester.pumpWidget(
+      buildHarness(
+        scanProvider: scanProvider,
+        historyProvider: historyProvider,
+        checkConnection: () async => true,
+      ),
+    );
+    await tester.tap(find.text('BUKA'));
+    await tester.pumpAndSettle();
+
+    // Request ke-1 dimulai lalu langsung dibatalkan sebelum network selesai unwind.
+    await tester.tap(find.text('ANALISIS (NETV2)'));
+    await tester.pump();
+    expect(raceClassifier.completers.length, 1);
+    expect(AppLoadingOverlay.isShowing, isTrue);
+
+    await tester.tap(find.byKey(const Key('loading_overlay_cancel_button')));
+    await tester.pump();
+    expect(AppLoadingOverlay.isShowing, isFalse);
+
+    // User segera mengetuk ANALISIS lagi (request ke-2) sebelum request ke-1 selesai unwind.
+    await tester.tap(find.text('ANALISIS (NETV2)'));
+    await tester.pump();
+    expect(raceClassifier.completers.length, 2);
+    expect(AppLoadingOverlay.isShowing, isTrue);
+
+    // Request ke-1 akhirnya selesai dengan error jaringan setelah request ke-2 berjalan.
+    raceClassifier.completers[0].complete((
+      output: null,
+      failure: const NetworkFailure('Koneksi terputus terlambat.'),
+    ));
+    await tester.pump();
+
+    // Overlay request ke-2 HARUS tetap tampil dan tidak ada SnackBar error palsu.
+    expect(AppLoadingOverlay.isShowing, isTrue);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(scanProvider.isProcessing, isTrue);
+
+    // Request ke-2 sukses -> menuju ResultScreen tanpa error.
+    raceClassifier.completers[1].complete((
+      output: const PredictionOutput(
+        label: 'fresh',
+        confidence: 0.92,
+        modelType: PredictionModelType.netv2,
+      ),
+      failure: null,
+    ));
+    await tester.pumpAndSettle();
+
+    expect(AppLoadingOverlay.isShowing, isFalse);
+    expect(find.byType(ResultScreen), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'startMeatAnalysis membaca ServerHealthRepository dari Provider saat checkConnection tidak diberikan',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+    final classificationRepo = _CountingClassificationRepository();
+    final imageStorageRepo = _CountingImageStorageRepository();
+    final offlineClassifier = _OfflineFakeClassifierRepository();
+    final healthRepo = _FakeServerHealthRepository()
+      ..failureToReturn = const NetworkFailure('Server tidak terjangkau.');
+    final scanProvider = ScanProvider(
+      analyzeMeatUseCase: AnalyzeMeatUseCase(
+        imageStorageRepository: imageStorageRepo,
+        classifierRepository: offlineClassifier,
+        classificationRepository: classificationRepo,
+      ),
+    );
+    final historyProvider = HistoryProvider(repository: classificationRepo);
+
+    await tester.pumpWidget(
+      buildHarness(
+        scanProvider: scanProvider,
+        historyProvider: historyProvider,
+        serverHealthRepository: healthRepo,
+      ),
+    );
+    await tester.tap(find.text('BUKA'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('ANALISIS (NETV2)'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(healthRepo.checkCalls, 1);
+    expect(offlineClassifier.classifyCalls, 0);
+    expect(AppLoadingOverlay.isShowing, isFalse);
+    expect(
+      find.text('Tidak ada koneksi internet. Periksa jaringan Anda lalu coba lagi.'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }

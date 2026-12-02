@@ -682,4 +682,66 @@ void main() {
     expect(outcome.output, isNull);
     expect(outcome.failure, isA<CancelledFailure>());
   });
+
+  test(
+      'MeatPredictionRemoteDataSource memetakan HandshakeException/HttpException ke NetworkFailure & pesan /health non-gambar',
+      () async {
+    final tlsAdapter = _FakeHttpClientAdapter((options) {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.unknown,
+        error: const HandshakeException('TLS handshake failed'),
+      );
+    });
+    final dioTls = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = tlsAdapter;
+    final repoTls = RemoteMeatClassifierRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dioTls),
+    );
+
+    final tlsOutcome = await repoTls.classify(
+      imagePath: tempImage.path,
+      modelType: PredictionModelType.netv2,
+    );
+    expect(tlsOutcome.output, isNull);
+    expect(tlsOutcome.failure, isA<NetworkFailure>());
+
+    final httpAdapter = _FakeHttpClientAdapter((options) {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.unknown,
+        error: const HttpException('Connection closed before full header'),
+      );
+    });
+    final dioHttp = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = httpAdapter;
+    final repoHttp = RemoteMeatClassifierRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dioHttp),
+    );
+
+    final httpOutcome = await repoHttp.classify(
+      imagePath: tempImage.path,
+      modelType: PredictionModelType.svm,
+    );
+    expect(httpOutcome.output, isNull);
+    expect(httpOutcome.failure, isA<NetworkFailure>());
+
+    final health400Adapter = _FakeHttpClientAdapter(
+      (_) => ResponseBody.fromString('Bad Request', 400),
+    );
+    final dioHealth = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = health400Adapter;
+    final healthRepo = RemoteServerHealthRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dioHealth),
+    );
+
+    final healthOutcome = await healthRepo.checkHealth();
+    expect(healthOutcome.failure, isA<ServerFailure>());
+    expect(healthOutcome.failure?.message, 'Permintaan tidak valid.');
+    expect(health400Adapter.lastOptions?.sendTimeout, const Duration(seconds: 5));
+    expect(
+      health400Adapter.lastOptions?.receiveTimeout,
+      const Duration(seconds: 5),
+    );
+  });
 }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import '../../domain/models/classification_result.dart';
 import '../../domain/repositories/classification_repository.dart';
 
@@ -14,6 +14,9 @@ class HistoryProvider extends ChangeNotifier {
   List<ClassificationResult> _items = [];
   bool _isLoading = false;
   bool _hasLoaded = false;
+  bool _isDisposed = false;
+  bool _isDeleting = false;
+  int _loadGeneration = 0;
   String _activeFilter = 'all';
   String? _errorMessage;
   bool _isSelectionMode = false;
@@ -21,13 +24,19 @@ class HistoryProvider extends ChangeNotifier {
 
   // ─── Getters ──────────────────────────────────────────────
 
-  List<ClassificationResult> get items => _items;
+  List<ClassificationResult> get items => List.unmodifiable(_items);
   bool get isLoading => _isLoading;
   String get activeFilter => _activeFilter;
   String? get errorMessage => _errorMessage;
   bool get isSelectionMode => _isSelectionMode;
   Set<int> get selectedIds => Set.unmodifiable(_selectedIds);
   int get selectedCount => _selectedIds.length;
+
+  void _safeNotifyListeners() {
+    if (!_isDisposed) {
+      notifyListeners();
+    }
+  }
 
   bool isSelected(int? id) => id != null && _selectedIds.contains(id);
 
@@ -52,18 +61,22 @@ class HistoryProvider extends ChangeNotifier {
 
   /// Load all history from the database.
   Future<void> loadHistory({bool showLoading = false}) async {
+    if (_isDisposed) return;
+    final generation = ++_loadGeneration;
     _errorMessage = null;
     if (showLoading || !_hasLoaded) {
       _isLoading = true;
-      notifyListeners();
+      _safeNotifyListeners();
     }
 
     final outcome = await _repository.getAll();
+    if (_isDisposed || generation != _loadGeneration) return;
+
     if (outcome.failure != null) {
       _errorMessage = outcome.failure!.message;
     } else {
       _hasLoaded = true;
-      _items = outcome.results;
+      _items = List<ClassificationResult>.from(outcome.results);
       final validIds = _items.map((e) => e.id).whereType<int>().toSet();
       _selectedIds.removeWhere((id) => !validIds.contains(id));
       if (_items.isEmpty) {
@@ -72,35 +85,53 @@ class HistoryProvider extends ChangeNotifier {
     }
 
     _isLoading = false;
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   /// Delete a single item by id.
   Future<void> deleteItem(int id) async {
-    final failure = await _repository.delete(id);
-    if (failure != null) {
-      _errorMessage = failure.message;
-    } else {
-      _items.removeWhere((i) => i.id == id);
-      _selectedIds.remove(id);
-      if (_items.isEmpty) {
-        _isSelectionMode = false;
+    if (_isDeleting || _isDisposed) return;
+    _isDeleting = true;
+    _errorMessage = null;
+    _loadGeneration++;
+    try {
+      final failure = await _repository.delete(id);
+      if (_isDisposed) return;
+      if (failure != null) {
+        _errorMessage = failure.message;
+      } else {
+        _items.removeWhere((i) => i.id == id);
+        _selectedIds.remove(id);
+        if (_items.isEmpty) {
+          _isSelectionMode = false;
+        }
       }
+      _safeNotifyListeners();
+    } finally {
+      _isDeleting = false;
     }
-    notifyListeners();
   }
 
   /// Delete all history.
   Future<void> deleteAll() async {
-    final failure = await _repository.deleteAll();
-    if (failure != null) {
-      _errorMessage = failure.message;
-    } else {
-      _items = [];
-      _selectedIds.clear();
-      _isSelectionMode = false;
+    if (_isDeleting || _isDisposed) return;
+    _isDeleting = true;
+    _errorMessage = null;
+    _loadGeneration++;
+    try {
+      final failure = await _repository.deleteAll();
+      if (_isDisposed) return;
+      if (failure != null) {
+        _errorMessage = failure.message;
+      } else {
+        _items = [];
+        _selectedIds.clear();
+        _isSelectionMode = false;
+      }
+      _safeNotifyListeners();
+    } finally {
+      _isDeleting = false;
     }
-    notifyListeners();
   }
 
   // ─── Selection Actions ────────────────────────────────────
@@ -111,7 +142,7 @@ class HistoryProvider extends ChangeNotifier {
     if (initialId != null) {
       _selectedIds.add(initialId);
     }
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   /// Keluar dari mode pilih banyak dan bersihkan pilihan.
@@ -119,7 +150,7 @@ class HistoryProvider extends ChangeNotifier {
     if (!_isSelectionMode && _selectedIds.isEmpty) return;
     _isSelectionMode = false;
     _selectedIds.clear();
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   /// Toggle status terpilih untuk satu item ber-ID [id].
@@ -132,7 +163,7 @@ class HistoryProvider extends ChangeNotifier {
     } else {
       _selectedIds.add(id);
     }
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   /// Pilih atau batalkan seluruh item yang terlihat pada filter aktif.
@@ -149,63 +180,59 @@ class HistoryProvider extends ChangeNotifier {
     } else {
       _selectedIds.addAll(visibleIds);
     }
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   /// Hapus seluruh item yang dipilih dan kembalikan jumlah item yang terhapus.
   Future<int> deleteSelected() async {
+    if (_isDeleting || _isDisposed) return 0;
     final targetIds = _selectedIds.toList();
     if (targetIds.isEmpty) return 0;
 
-    final allIds = _items.map((e) => e.id).whereType<int>().toSet();
-    final deletesAll =
-        allIds.isNotEmpty && allIds.every(_selectedIds.contains);
-
-    if (deletesAll) {
-      final previousCount = _items.length;
-      final failure = await _repository.deleteAll();
-      if (failure != null) {
-        _errorMessage = failure.message;
-        notifyListeners();
-        return 0;
+    _isDeleting = true;
+    _errorMessage = null;
+    _loadGeneration++;
+    try {
+      var deletedCount = 0;
+      for (final id in targetIds) {
+        final failure = await _repository.delete(id);
+        if (_isDisposed) return deletedCount;
+        if (failure != null) {
+          _errorMessage = failure.message;
+          continue;
+        }
+        _items.removeWhere((item) => item.id == id);
+        _selectedIds.remove(id);
+        deletedCount++;
       }
-      _items = [];
-      _selectedIds.clear();
-      _isSelectionMode = false;
-      notifyListeners();
-      return previousCount;
-    }
 
-    var deletedCount = 0;
-    for (final id in targetIds) {
-      final failure = await _repository.delete(id);
-      if (failure != null) {
-        _errorMessage = failure.message;
-        continue;
+      if (_selectedIds.isEmpty || _items.isEmpty) {
+        _isSelectionMode = false;
       }
-      _items.removeWhere((item) => item.id == id);
-      _selectedIds.remove(id);
-      deletedCount++;
+      _safeNotifyListeners();
+      return deletedCount;
+    } finally {
+      _isDeleting = false;
     }
-
-    if (_selectedIds.isEmpty || _items.isEmpty) {
-      _isSelectionMode = false;
-    }
-    notifyListeners();
-    return deletedCount;
   }
 
   /// Set the active filter.
   void setFilter(String filter) {
     if (_activeFilter == filter) return;
     _activeFilter = filter;
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   /// Reset filter back to all.
   void resetFilters() {
     if (_activeFilter == 'all') return;
     _activeFilter = 'all';
-    notifyListeners();
+    _safeNotifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    super.dispose();
   }
 }

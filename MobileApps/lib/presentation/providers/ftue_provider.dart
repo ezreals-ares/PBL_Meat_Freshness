@@ -8,6 +8,9 @@ class FtueProvider extends ChangeNotifier {
 
   FtuePreferences _preferences;
   bool _isLoaded;
+  bool _isDisposed = false;
+  int _mutationVersion = 0;
+  Future<void> _saveQueue = Future<void>.value();
 
   FtueProvider({
     required this.repository,
@@ -29,13 +32,32 @@ class FtueProvider extends ChangeNotifier {
   bool get shouldShowHistoryTour =>
       _isLoaded && _preferences.enabled && !_preferences.historyTourCompleted;
 
+  void _safeNotifyListeners() {
+    if (!_isDisposed) {
+      notifyListeners();
+    }
+  }
+
+  Future<void> _persistSnapshot() {
+    final snapshot = _preferences;
+    _saveQueue =
+        _saveQueue.then((_) => repository.save(snapshot)).catchError((_) {});
+    return _saveQueue;
+  }
+
   Future<void> load() async {
-    _preferences = await repository.load();
+    final startVersion = _mutationVersion;
+    final loaded = await repository.load();
+    if (_isDisposed) return;
+    if (_mutationVersion == startVersion) {
+      _preferences = loaded;
+    }
     _isLoaded = true;
-    notifyListeners();
+    _safeNotifyListeners();
   }
 
   Future<void> setFtueEnabled(bool enabled) async {
+    _mutationVersion++;
     _preferences = enabled
         ? _preferences.copyWith(
             enabled: true,
@@ -45,35 +67,39 @@ class FtueProvider extends ChangeNotifier {
           )
         : _preferences.copyWith(enabled: false);
     _isLoaded = true;
-    notifyListeners();
-    await repository.save(_preferences);
+    _safeNotifyListeners();
+    await _persistSnapshot();
   }
 
   Future<void> completeHomeTour() async {
     if (_preferences.homeTourCompleted) return;
+    _mutationVersion++;
     _preferences = _preferences.copyWith(homeTourCompleted: true);
     _isLoaded = true;
-    notifyListeners();
-    await repository.save(_preferences);
+    _safeNotifyListeners();
+    await _persistSnapshot();
   }
 
   Future<void> completeScanTour() async {
     if (_preferences.scanTourCompleted) return;
+    _mutationVersion++;
     _preferences = _preferences.copyWith(scanTourCompleted: true);
     _isLoaded = true;
-    notifyListeners();
-    await repository.save(_preferences);
+    _safeNotifyListeners();
+    await _persistSnapshot();
   }
 
   Future<void> completeHistoryTour() async {
     if (_preferences.historyTourCompleted) return;
+    _mutationVersion++;
     _preferences = _preferences.copyWith(historyTourCompleted: true);
     _isLoaded = true;
-    notifyListeners();
-    await repository.save(_preferences);
+    _safeNotifyListeners();
+    await _persistSnapshot();
   }
 
   Future<void> resetTours() async {
+    _mutationVersion++;
     _preferences = const FtuePreferences(
       enabled: true,
       homeTourCompleted: false,
@@ -81,7 +107,13 @@ class FtueProvider extends ChangeNotifier {
       historyTourCompleted: false,
     );
     _isLoaded = true;
-    notifyListeners();
-    await repository.save(_preferences);
+    _safeNotifyListeners();
+    await _persistSnapshot();
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    super.dispose();
   }
 }

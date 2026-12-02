@@ -13,21 +13,37 @@ class DbHelper {
 
   Database? _db;
   Future<Database>? _dbFuture;
+  int _openEpoch = 0;
 
   Future<Database> get database async {
-    final existing = _db;
-    if (existing != null && existing.isOpen) return existing;
-    if (existing != null) {
-      _db = null;
-      _dbFuture = null;
-    }
-    final pending = _dbFuture ??= _initDb();
-    try {
-      _db = await pending;
-      return _db!;
-    } catch (_) {
-      _dbFuture = null;
-      rethrow;
+    while (true) {
+      final existing = _db;
+      if (existing != null && existing.isOpen) return existing;
+      if (existing != null) {
+        _db = null;
+        _dbFuture = null;
+      }
+      final epoch = _openEpoch;
+      final pending = _dbFuture ??= _initDb();
+      try {
+        final db = await pending;
+        if (epoch != _openEpoch) {
+          if (identical(_dbFuture, pending)) {
+            _dbFuture = null;
+          }
+          if (db.isOpen) {
+            await db.close();
+          }
+          continue;
+        }
+        _db = db;
+        return db;
+      } catch (_) {
+        if (identical(_dbFuture, pending)) {
+          _dbFuture = null;
+        }
+        rethrow;
+      }
     }
   }
 
@@ -81,11 +97,20 @@ class DbHelper {
 
   /// Close the database. Call on app dispose if needed.
   Future<void> close() async {
+    _openEpoch++;
+    final pending = _dbFuture;
+    _dbFuture = null;
     final db = _db;
     _db = null;
-    _dbFuture = null;
     if (db != null) {
       await db.close();
+    } else if (pending != null) {
+      try {
+        final opened = await pending;
+        if (opened.isOpen) {
+          await opened.close();
+        }
+      } catch (_) {}
     }
   }
 }

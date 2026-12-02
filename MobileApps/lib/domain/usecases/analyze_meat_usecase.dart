@@ -109,6 +109,14 @@ class AnalyzeMeatUseCase {
     );
 
     final saved = await _classificationRepository.save(result);
+    if (cancellation?.isCancelled ?? false) {
+      if (saved.failure == null && saved.result?.id != null) {
+        await _classificationRepository.delete(saved.result!.id!);
+      } else if (saved.failure == null) {
+        await _imageStorageRepository.deleteScanImage(storedPath);
+      }
+      return (result: null, failure: const CancelledFailure());
+    }
     if (saved.failure != null) {
       await _imageStorageRepository.deleteScanImage(storedPath);
     }
