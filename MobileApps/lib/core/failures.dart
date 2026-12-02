@@ -35,3 +35,8 @@ class LocalFailure extends Failure {
 class ValidationFailure extends Failure {
   const ValidationFailure(super.message);
 }
+
+/// Proses dibatalkan oleh pengguna (bukan error yang perlu ditampilkan).
+class CancelledFailure extends Failure {
+  const CancelledFailure([super.message = 'Analisis dibatalkan.']);
+}

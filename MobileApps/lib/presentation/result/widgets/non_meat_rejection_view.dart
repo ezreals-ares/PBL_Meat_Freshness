@@ -9,8 +9,13 @@ import 'result_image_preview.dart';
 /// Tampilan khusus saat backend menandai gambar sebagai objek non-daging (`isMeat == false`).
 class NonMeatRejectionView extends StatelessWidget {
   final ClassificationResult result;
+  final VoidCallback? onScanAgain;
 
-  const NonMeatRejectionView({super.key, required this.result});
+  const NonMeatRejectionView({
+    super.key,
+    required this.result,
+    this.onScanAgain,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -235,7 +240,9 @@ class NonMeatRejectionView extends StatelessWidget {
                 color: AppColors.accent,
                 textColor: AppColors.onAccent,
                 outlined: false,
-                onTap: () => Navigator.pop(context),
+                onTap: onScanAgain ??
+                    () => Navigator.of(context)
+                        .popUntil((route) => route.isFirst),
               ),
             ),
           ],

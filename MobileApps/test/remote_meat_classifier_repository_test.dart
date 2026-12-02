@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meatfresh_ai/core/cancellation.dart';
 import 'package:meatfresh_ai/core/failures.dart';
 import 'package:meatfresh_ai/data/api/api_endpoints.dart';
 import 'package:meatfresh_ai/data/api/dio_client.dart';
@@ -62,40 +63,6 @@ void main() {
     }
   });
 
-  test('RemoteMeatClassifierRepository memanggil /predict/netv2 via Dio', () async {
-    final adapter = _FakeHttpClientAdapter(
-      (_) => _jsonResponse({
-        'model': 'netv2',
-        'label': 'fresh',
-        'confidence': 0.95,
-        'probabilities': {
-          'fresh': 0.95,
-          'half-fresh': 0.03,
-          'spoiled': 0.02,
-        },
-      }, 200),
-    );
-    final dio = DioClient.create(baseUrl: 'https://example.test')
-      ..httpClientAdapter = adapter;
-
-    final repo = RemoteMeatClassifierRepository(
-      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio),
-    );
-
-    final outcome = await repo.classify(
-      imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
-    );
-
-    expect(outcome.failure, isNull);
-    expect(adapter.lastOptions?.path, '/predict/netv2');
-    expect(adapter.lastOptions?.method, 'POST');
-    expect(adapter.lastOptions?.data, isA<FormData>());
-    expect(outcome.output?.modelType, PredictionModelType.netv2);
-    expect(outcome.output?.label, 'fresh');
-    expect(outcome.output?.confidence, 0.95);
-  });
-
   test('RemoteMeatClassifierRepository memanggil /predict/svm via Dio', () async {
     final adapter = _FakeHttpClientAdapter(
       (_) => _jsonResponse({
@@ -124,6 +91,8 @@ void main() {
 
     expect(outcome.failure, isNull);
     expect(adapter.lastOptions?.path, '/predict/svm');
+    expect(adapter.lastOptions?.method, 'POST');
+    expect(adapter.lastOptions?.data, isA<FormData>());
     expect(outcome.output?.modelType, PredictionModelType.svm);
     expect(outcome.output?.label, 'half_fresh');
     expect(outcome.output?.segmentationFallback, isTrue);
@@ -143,7 +112,7 @@ void main() {
 
     final outcome = await repo.classify(
       imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
 
     expect(outcome.output, isNull);
@@ -259,7 +228,7 @@ void main() {
 
     final outcome403 = await repo403.classify(
       imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
     expect(outcome403.output, isNull);
     expect(
@@ -375,7 +344,7 @@ void main() {
     // 1. File hilang
     final missingOutcome = await repo.classify(
       imagePath: '${tempDir.path}/tidak_ada.jpg',
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
     expect(missingOutcome.failure, isA<LocalFailure>());
     expect(missingOutcome.failure?.message, 'File gambar tidak ditemukan.');
@@ -385,7 +354,7 @@ void main() {
     await emptyFile.writeAsBytes(const []);
     final emptyOutcome = await repo.classify(
       imagePath: emptyFile.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
     expect(emptyOutcome.failure, isA<LocalFailure>());
     expect(emptyOutcome.failure?.message, 'File gambar kosong atau rusak.');
@@ -423,7 +392,7 @@ void main() {
 
     final timeoutOutcome = await timeoutRepo.classify(
       imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
     expect(timeoutOutcome.failure, isA<NetworkFailure>());
 
@@ -460,7 +429,7 @@ void main() {
 
     final outcome = await repo.classify(
       imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
 
     expect(outcome.output, isNull);
@@ -489,7 +458,7 @@ void main() {
 
     final outcome = await repo.classify(
       imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
 
     expect(outcome.output, isNull);
@@ -652,5 +621,95 @@ void main() {
         await repoTimeout.getAdvice(label: 'fresh', confidence: 0.9);
     expect(outTimeout.advice, isNull);
     expect(outTimeout.failure, isA<NetworkFailure>());
+  });
+
+  test(
+      'RemoteMeatClassifierRepository mengembalikan CancelledFailure saat request dibatalkan',
+      () async {
+    final adapter = _FakeHttpClientAdapter((options) {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.cancel,
+      );
+    });
+    final dio = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = adapter;
+    final repo = RemoteMeatClassifierRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio),
+    );
+    final signal = CancellationSignal();
+
+    final future = repo.classify(
+      imagePath: tempImage.path,
+      modelType: PredictionModelType.svm,
+      cancellation: signal,
+    );
+    signal.cancel();
+
+    final outcome = await future;
+    expect(outcome.output, isNull);
+    expect(outcome.failure, isA<CancelledFailure>());
+  });
+
+  test(
+      'MeatPredictionRemoteDataSource memetakan HandshakeException/HttpException ke NetworkFailure & pesan /health non-gambar',
+      () async {
+    final tlsAdapter = _FakeHttpClientAdapter((options) {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.unknown,
+        error: const HandshakeException('TLS handshake failed'),
+      );
+    });
+    final dioTls = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = tlsAdapter;
+    final repoTls = RemoteMeatClassifierRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dioTls),
+    );
+
+    final tlsOutcome = await repoTls.classify(
+      imagePath: tempImage.path,
+      modelType: PredictionModelType.svm,
+    );
+    expect(tlsOutcome.output, isNull);
+    expect(tlsOutcome.failure, isA<NetworkFailure>());
+
+    final httpAdapter = _FakeHttpClientAdapter((options) {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.unknown,
+        error: const HttpException('Connection closed before full header'),
+      );
+    });
+    final dioHttp = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = httpAdapter;
+    final repoHttp = RemoteMeatClassifierRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dioHttp),
+    );
+
+    final httpOutcome = await repoHttp.classify(
+      imagePath: tempImage.path,
+      modelType: PredictionModelType.svm,
+    );
+    expect(httpOutcome.output, isNull);
+    expect(httpOutcome.failure, isA<NetworkFailure>());
+
+    final health400Adapter = _FakeHttpClientAdapter(
+      (_) => ResponseBody.fromString('Bad Request', 400),
+    );
+    final dioHealth = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = health400Adapter;
+    final healthRepo = RemoteServerHealthRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dioHealth),
+    );
+
+    final healthOutcome = await healthRepo.checkHealth();
+    expect(healthOutcome.failure, isA<ServerFailure>());
+    expect(healthOutcome.failure?.message, 'Permintaan tidak valid.');
+    expect(health400Adapter.lastOptions?.sendTimeout, const Duration(seconds: 5));
+    expect(
+      health400Adapter.lastOptions?.receiveTimeout,
+      const Duration(seconds: 5),
+    );
   });
 }

@@ -1,6 +1,6 @@
 # MeatFresh AI — Deteksi Kesegaran Daging Berbasis Citra
 
-Platform deteksi awal kesegaran daging berbasis citra yang terdiri dari aplikasi Android (**Flutter**), layanan inferensi API (**FastAPI** dengan model **MobileNetV2** & **SVM**), notebook pelatihan model (**TrainModel**), dan pengujian E2E otomatis (**Appium + WebdriverIO**).
+Platform deteksi awal kesegaran daging berbasis citra yang terdiri dari aplikasi Android (**Flutter**), layanan inferensi API (**FastAPI** dengan model **SVM**), notebook pelatihan model (**TrainModel**), dan pengujian E2E otomatis (**Appium + WebdriverIO**).
 
 ---
 
@@ -9,8 +9,8 @@ Platform deteksi awal kesegaran daging berbasis citra yang terdiri dari aplikasi
 ```text
 PBL_Meat_Freshness/
 ├── MobileApps/       # Aplikasi Android Flutter (Clean Architecture, Provider, SQLite)
-├── FastAPI/          # Backend REST API inferensi MobileNetV2 & SVM + keamanan X-API-Key
-├── TrainModel/       # Notebook eksperimen & pelatihan model (MobileNetV2, SVM, ShuffleNet)
+├── FastAPI/          # Backend REST API inferensi SVM + keamanan X-API-Key
+├── TrainModel/       # Notebook eksperimen & pelatihan model SVM
 ├── AutomationTest/   # E2E Automation Testing (Appium + WebdriverIO + Allure Report)
 ├── README.md
 └── LICENSE           # MIT License
@@ -20,10 +20,10 @@ PBL_Meat_Freshness/
 
 ## Fitur Utama
 
-- **Pindai, Pilih Model AI, Preview Fullscreen & Asisten Gemini AI** — Ambil foto dari kamera atau unggah dari galeri, pilih model **MobileNetV2** (`NETV2`, Deep Learning CNN) atau **SVM** (Fitur Warna & Tekstur), dapatkan klasifikasi (`SEGAR` / `SETENGAH SEGAR` / `BUSUK`) beserta penolakan otomatis objek non-daging, skor kepercayaan, distribusi probabilitas, ketuk gambar hasil untuk tampilan *fullscreen pinch-to-zoom*, dan konsultasikan keamanan/pengolahan daging ke asisten **Google AI Studio (Gemini)** (`POST /llm/advice`).
+- **Pindai Live Camera, Unggah Langsung, & Asisten Gemini AI** — Gunakan *live camera viewfinder* di tab Pindai (flash, *tap-to-focus*) atau ketuk **UNGGAH** di Beranda untuk langsung memilih foto galeri menuju pratinjau; analisis kesegaran daging otomatis menggunakan model **SVM** (Fitur Warna & Tekstur), dapatkan klasifikasi (`SEGAR` / `SETENGAH SEGAR` / `BUSUK`) beserta penolakan otomatis objek non-daging, skor kepercayaan, distribusi probabilitas, ketuk gambar hasil untuk tampilan *fullscreen pinch-to-zoom*, dan konsultasikan keamanan/pengolahan daging ke asisten **Google AI Studio (Gemini)** (`POST /llm/advice`).
 - **Riwayat Klasifikasi Lokal (SQLite)** — Menyimpan hasil pindai lengkap dengan foto lokal, model yang dipakai, timestamp, 4 filter status (`SEMUA`, `SEGAR`, `SETENGAH SEGAR`, `BUSUK`), serta mode pilih/pilih semua, hapus terpilih, dan hapus semua.
-- **Menu Pengaturan** — Mengatur model AI default, memeriksa status & latensi koneksi `/health` server AI, memantau/meminta izin kamera & galeri, serta panduan pengambilan foto akurat.
-- **Keamanan & Konfigurasi Produksi API** — Endpoint inferensi `/predict/netv2`, `/predict/svm`, dan `/llm/advice` dilindungi header `X-API-Key` dan *sliding-window rate limiting* di `FastAPI/`, serta injeksi konfigurasi `--dart-define-from-file=env.json` di `MobileApps/` tanpa URL hardcoded.
+- **Menu Pengaturan & Panduan FTUE** — Memeriksa status & latensi koneksi `/health` server AI, memantau/meminta izin kamera & galeri, mengaktifkan/menonaktifkan serta mengulang panduan **Coach Marks FTUE** (Beranda, Pindai, Riwayat), serta panduan pengambilan foto akurat.
+- **Keamanan & Konfigurasi Produksi API** — Endpoint inferensi `/predict/svm` dan `/llm/advice` dilindungi header `X-API-Key` dan *sliding-window rate limiting* di `FastAPI/`, serta injeksi konfigurasi `--dart-define-from-file=env.json` di `MobileApps/` tanpa URL hardcoded.
 - **Panduan Keamanan & Penyimpanan** — Informasi suhu chiller/freezer serta peringatan batasan analisis visual.
 - **Pengujian Otomatis** — Unit & widget test Flutter (`MobileApps/test/`), unit test FastAPI (`FastAPI/test_security.py`, `FastAPI/test_meat_validator.py`, `FastAPI/test_llm_service.py`), dan E2E test Android (`AutomationTest/`).
 
@@ -31,10 +31,8 @@ PBL_Meat_Freshness/
 
 ## Arsitektur & Cara Kerja
 
-1. **Mobile App (`MobileApps/`)** mengirim foto daging ke endpoint FastAPI (`/predict/netv2` atau `/predict/svm`) melalui `Dio` dengan header `X-API-Key`.
-2. **Backend (`FastAPI/`)** memvalidasi API key & batas rate limit, lalu menjalankan:
-   - **MobileNetV2**: preprocessing citra `224×224` dan inferensi `.tflite` terkuantisasi (`ai-edge-litert`).
-   - **SVM Lanjutan**: segmentasi area daging + ekstraksi fitur warna/tekstur (`183` fitur) dan klasifikasi probabilistik (`svm_meat_fitur_lanjutan.pkl`), dengan fallback ke seluruh frame jika segmentasi gagal (`segmentation_fallback`).
+1. **Mobile App (`MobileApps/`)** mengirim foto daging ke endpoint FastAPI (`/predict/svm`) melalui `Dio` dengan header `X-API-Key`.
+2. **Backend (`FastAPI/`)** memvalidasi API key & batas rate limit, lalu menjalankan **SVM Lanjutan**: segmentasi area daging + ekstraksi fitur warna/tekstur (`183` fitur) dan klasifikasi probabilistik (`svm_meat_fitur_lanjutan.pkl`), dengan fallback ke seluruh frame jika segmentasi gagal (`segmentation_fallback`).
 3. **Hasil** dikembalikan ke aplikasi sebagai JSON (`is_meat`, `label`, `confidence`, `probabilities`, `reason`, `meat_coverage`, `segmentation_fallback`), ditampilkan di layar hasil (atau kartu penolakan non-daging), dan riwayat daging valid disimpan ke SQLite lokal.
 
 ---
@@ -76,7 +74,7 @@ npm run report:open
 
 ## Dataset
 
-Model dilatih menggunakan [Meat Freshness Image Dataset](https://www.kaggle.com/datasets/vinayakshanawad/meat-freshness-image-dataset) (±2.266 citra, 3 kelas: *Fresh*, *Half-Fresh*, *Spoiled*) dengan pendekatan *transfer learning* (MobileNetV2) serta ekstraksi fitur warna & tekstur (SVM).
+Model dilatih menggunakan [Meat Freshness Image Dataset](https://www.kaggle.com/datasets/vinayakshanawad/meat-freshness-image-dataset) (±2.266 citra, 3 kelas: *Fresh*, *Half-Fresh*, *Spoiled*) dengan ekstraksi fitur warna & tekstur menggunakan **SVM** (*Support Vector Machine*).
 
 ---
 

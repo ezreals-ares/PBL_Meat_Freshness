@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meatfresh_ai/core/failures.dart';
@@ -13,6 +14,7 @@ import 'package:meatfresh_ai/domain/repositories/classification_repository.dart'
 import 'package:meatfresh_ai/domain/repositories/llm_advice_repository.dart';
 import 'package:meatfresh_ai/domain/repositories/server_health_repository.dart';
 import 'package:meatfresh_ai/domain/usecases/analyze_meat_usecase.dart';
+import 'package:meatfresh_ai/presentation/capture/capture_camera_service.dart';
 import 'package:meatfresh_ai/presentation/capture/capture_screen.dart';
 import 'package:meatfresh_ai/presentation/home/home_screen.dart';
 import 'package:meatfresh_ai/presentation/preview/preview_screen.dart';
@@ -25,6 +27,10 @@ import 'package:meatfresh_ai/presentation/theme/theme.dart';
 import 'package:provider/provider.dart';
 
 class _StubClassificationRepository implements ClassificationRepository {
+  final Duration? readDelay;
+
+  _StubClassificationRepository({this.readDelay});
+
   @override
   Future<Failure?> delete(int id) async => null;
 
@@ -33,13 +39,70 @@ class _StubClassificationRepository implements ClassificationRepository {
 
   @override
   Future<({Failure? failure, List<ClassificationResult> results})>
-      getAll() async => (results: const <ClassificationResult>[], failure: null);
+      getAll() async {
+    if (readDelay != null) {
+      await Future<void>.delayed(readDelay!);
+    }
+    return (results: const <ClassificationResult>[], failure: null);
+  }
 
   @override
   Future<({Failure? failure, ClassificationResult? result})> save(
     ClassificationResult result,
   ) async =>
       (result: result, failure: null);
+}
+
+class _TrackingFakeCameraService implements CaptureCameraService {
+  int initializeCalls = 0;
+  int disposeCalls = 0;
+  bool _initialized = false;
+
+  @override
+  bool get isInitialized => _initialized;
+
+  @override
+  bool get isFlashOn => false;
+
+  @override
+  Future<CaptureCameraPermissionState> checkPermission() async =>
+      CaptureCameraPermissionState.granted;
+
+  @override
+  Future<CaptureCameraPermissionState> requestPermission() async =>
+      CaptureCameraPermissionState.granted;
+
+  @override
+  Future<bool> openSystemSettings() async => true;
+
+  @override
+  Future<void> initialize() async {
+    initializeCalls++;
+    _initialized = true;
+  }
+
+  @override
+  Widget buildPreview(BuildContext context) {
+    return const ColoredBox(
+      key: Key('fake_live_camera_preview'),
+      color: Colors.black,
+    );
+  }
+
+  @override
+  Future<String?> takePicture() async => null;
+
+  @override
+  Future<bool> toggleFlash() async => false;
+
+  @override
+  Future<void> setFocusPoint(Offset normalizedPoint) async {}
+
+  @override
+  Future<void> disposeController() async {
+    disposeCalls++;
+    _initialized = false;
+  }
 }
 
 ScanProvider _buildScanProvider() {
@@ -112,14 +175,15 @@ void main() {
     // Pindah ke tab PINDAI
     await tester.tap(find.text('PINDAI'));
     await tester.pump();
-    expect(find.text('ANALISIS VISUAL'), findsOneWidget);
-    expect(find.text('TARGET: DAGING'), findsOneWidget);
+    expect(find.text('AMBIL ATAU PILIH FOTO'), findsOneWidget);
+    expect(find.text('ANALISIS VISUAL'), findsNothing);
+    expect(find.text('TARGET: DAGING'), findsNothing);
     expect(find.text('AMBIL FOTO'), findsOneWidget);
     expect(find.text('UNGGAH FOTO'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('PreviewScreen memilih model AI dan render tanpa overflow pada 360dp',
+  testWidgets('PreviewScreen menampilkan pratinjau tanpa pemilih model & render tanpa overflow pada 360dp',
       (WidgetTester tester) async {
     setNarrowPhoneViewport(tester);
     final scanProvider = _buildScanProvider();
@@ -139,15 +203,14 @@ void main() {
     await tester.pump();
 
     expect(find.text('PRATINJAU FOTO'), findsOneWidget);
-    expect(find.text('PILIH MODEL AI'), findsOneWidget);
-    expect(find.text('MOBILENET V2'), findsOneWidget);
-    expect(find.text('SVM'), findsOneWidget);
-    expect(find.text('ANALISIS (NETV2)'), findsOneWidget);
+    expect(find.text('PILIH MODEL AI'), findsNothing);
+    expect(find.text('MOBILENET V2'), findsNothing);
+    expect(find.text('ANALISIS DAGING'), findsOneWidget);
     expect(find.text('PILIH FOTO LAIN'), findsOneWidget);
-
-    await tester.tap(find.text('SVM'));
-    await tester.pump();
-    expect(find.text('ANALISIS (SVM)'), findsOneWidget);
+    expect(
+      find.text('Pastikan daging terlihat jelas dan pencahayaan cukup.'),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -252,6 +315,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Tombol UNGGAH di HomeScreen langsung memilih galeri lalu ke PreviewScreen',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+    final fakePath =
+        '${Directory.systemTemp.path}/home_direct_upload_test.jpg';
+    File(fakePath).writeAsBytesSync([1, 2, 3]);
+    addTearDown(() {
+      final f = File(fakePath);
+      if (f.existsSync()) f.deleteSync();
+    });
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => _buildScanProvider()),
+          ChangeNotifierProvider(
+            create: (_) =>
+                HistoryProvider(repository: _StubClassificationRepository()),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: HomeScreen(
+            onPickGallery: () async => fakePath,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('UNGGAH'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PreviewScreen), findsOneWidget);
+    expect(find.text('PRATINJAU FOTO'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('ShellScreen melakukan animasi transisi antar tab dengan mulus pada 360dp',
       (WidgetTester tester) async {
     setNarrowPhoneViewport(tester);
@@ -280,7 +381,8 @@ void main() {
     // sehingga kita majukan frame eksplisit melampaui durasi transisi tab (280ms/300ms).
     await tester.pump(const Duration(milliseconds: 150));
     await tester.pump(const Duration(milliseconds: 220));
-    expect(find.text('ANALISIS VISUAL'), findsOneWidget);
+    expect(find.text('AMBIL ATAU PILIH FOTO'), findsOneWidget);
+    expect(find.text('ANALISIS VISUAL'), findsNothing);
 
     await tester.tap(find.text('RIWAYAT').last);
     await tester.pump(const Duration(milliseconds: 120));
@@ -290,6 +392,70 @@ void main() {
     await tester.tap(find.text('BERANDA'));
     await tester.pumpAndSettle();
     expect(find.text('MEATFRESH AI'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'ShellScreen tidak me-remount CaptureScreen atau melepas kamera saat transisi Pindai ke Beranda dan Pindai ke Riwayat',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+    final fakeCamera = _TrackingFakeCameraService();
+    final repo = _StubClassificationRepository(
+      readDelay: const Duration(milliseconds: 50),
+    );
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => _buildScanProvider()),
+          ChangeNotifierProvider(
+            create: (_) => HistoryProvider(repository: repo),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: ShellScreen(captureCameraService: fakeCamera),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(fakeCamera.initializeCalls, 0);
+
+    // Beranda -> Pindai
+    await tester.tap(find.text('PINDAI'));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(fakeCamera.initializeCalls, 1);
+    expect(fakeCamera.disposeCalls, 0);
+    expect(find.byKey(const Key('fake_live_camera_preview')), findsOneWidget);
+
+    // Pindai -> Beranda: kamera tidak dilepas sebelum animasi keluar selesai
+    await tester.tap(find.text('BERANDA'));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(fakeCamera.disposeCalls, 0);
+
+    await tester.pumpAndSettle();
+    expect(fakeCamera.disposeCalls, 1);
+    expect(find.text('MEATFRESH AI'), findsOneWidget);
+
+    // Kembali ke Pindai -> Pindai ke Riwayat
+    await tester.tap(find.text('PINDAI'));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(fakeCamera.initializeCalls, 2);
+    expect(fakeCamera.disposeCalls, 1);
+
+    await tester.tap(find.text('RIWAYAT').last);
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(fakeCamera.disposeCalls, 1);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(fakeCamera.disposeCalls, 1);
+
+    await tester.pumpAndSettle();
+    expect(fakeCamera.disposeCalls, 2);
+    expect(find.text('RIWAYAT SCAN'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -320,7 +486,109 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('PENGATURAN'), findsOneWidget);
-    expect(find.text('Preferensi Analisis AI'), findsOneWidget);
+    expect(find.text('Status Server AI'), findsOneWidget);
+    expect(find.text('Preferensi Analisis AI'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'Tombol PINDAI LAGI di ResultScreen kembali ke root dan memanggil onScanAgain',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+    var called = 0;
+
+    final sampleResult = ClassificationResult(
+      id: 42,
+      imagePath: '/nonexistent/sample.jpg',
+      meatType: 'Daging Sapi',
+      result: 'fresh',
+      confidence: 0.94,
+      createdAt: DateTime(2026, 11, 21, 10, 30),
+      modelType: PredictionModelType.svm,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: Builder(
+          builder: (ctx) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.push(
+                    ctx,
+                    MaterialPageRoute(
+                      builder: (_) => ResultScreen(
+                        result: sampleResult,
+                        onScanAgain: () => called++,
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('DETAIL'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('DETAIL'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ResultScreen), findsOneWidget);
+
+    await tester.ensureVisible(find.text('PINDAI LAGI'));
+    await tester.tap(find.text('PINDAI LAGI'));
+    await tester.pumpAndSettle();
+
+    expect(called, 1);
+    expect(find.byType(ResultScreen), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'Tombol Back di tab PINDAI dan RIWAYAT pada ShellScreen kembali ke BERANDA terlebih dahulu',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => _buildScanProvider()),
+          ChangeNotifierProvider(
+            create: (_) =>
+                HistoryProvider(repository: _StubClassificationRepository()),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: const ShellScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Pindah ke tab PINDAI lalu tekan Back -> kembali ke BERANDA
+    await tester.tap(find.text('PINDAI'));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(find.text('AMBIL ATAU PILIH FOTO'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ShellScreen), findsOneWidget);
+    expect(find.text('MEATFRESH AI'), findsOneWidget);
+
+    // Pindah ke tab RIWAYAT lalu tekan Back -> kembali ke BERANDA
+    await tester.tap(find.text('RIWAYAT').last);
+    await tester.pumpAndSettle();
+    expect(find.text('RIWAYAT SCAN'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ShellScreen), findsOneWidget);
+    expect(find.text('MEATFRESH AI'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

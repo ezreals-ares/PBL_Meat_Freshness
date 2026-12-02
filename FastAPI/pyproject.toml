@@ -3,7 +3,6 @@ name = "pbl-meat-freshness"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
-    "ai-edge-litert>=2.3.0",
     "fastapi[standard]>=0.162.2",
     "joblib>=1.6.0",
     "numpy>=2.5.4",

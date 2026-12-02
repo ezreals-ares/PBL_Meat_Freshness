@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'presentation/theme/theme.dart';
 import 'presentation/shell_screen.dart';
 
+/// Observer rute global agar layar utama di bawah navigator tahu saat tertutup halaman lain.
+final RouteObserver<ModalRoute<void>> appRouteObserver =
+    RouteObserver<ModalRoute<void>>();
+
 class MeatFreshApp extends StatelessWidget {
   const MeatFreshApp({super.key});
 
@@ -11,6 +15,7 @@ class MeatFreshApp extends StatelessWidget {
       title: 'MeatFresh AI',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
+      navigatorObservers: [appRouteObserver],
       home: const ShellScreen(),
     );
   }

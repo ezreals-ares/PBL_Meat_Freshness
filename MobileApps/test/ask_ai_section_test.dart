@@ -56,7 +56,7 @@ void main() {
     result: 'fresh',
     confidence: 0.95,
     createdAt: DateTime(2026, 11, 30, 9, 0),
-    modelType: PredictionModelType.netv2,
+    modelType: PredictionModelType.svm,
   );
 
   testWidgets('AskAiCard membuka bottom sheet Gemini dan mendukung pertanyaan lanjutan',
@@ -262,5 +262,53 @@ void main() {
         .map((s) => s.toPlainText())
         .toList();
     expect(italicTexts, ['segar']);
+  });
+
+  testWidgets('AskAiBottomSheet menyesuaikan ruang keyboard tanpa overflow saat fokus TextField',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+    tester.view.viewInsets = FakeViewPadding.zero;
+    addTearDown(tester.view.resetViewInsets);
+
+    final fakeRepo = _FakeLlmAdviceRepository()
+      ..nextAdvice = const LlmAdvice(
+        status: 'success',
+        label: 'fresh',
+        model: 'gemini-3.5-flash-lite',
+        advice: '### **Ringkasan**\n- Simpan pada suhu **0-4°C**.',
+      );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: Scaffold(
+          resizeToAvoidBottomInset: false,
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: AskAiBottomSheet(
+              result: freshResult,
+              adviceRepository: fakeRepo,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ringkasan'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+
+    await tester.tap(find.byType(TextField));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+
+    expect(find.text('Ringkasan'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

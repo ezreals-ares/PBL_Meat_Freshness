@@ -9,8 +9,6 @@ extension PredictionModelTypeUiExt on PredictionModelType {
   /// Nama lengkap model untuk UI.
   String get displayName {
     switch (this) {
-      case PredictionModelType.netv2:
-        return 'MOBILENET V2';
       case PredictionModelType.svm:
         return 'SVM';
     }
@@ -19,8 +17,6 @@ extension PredictionModelTypeUiExt on PredictionModelType {
   /// Label singkat uppercase untuk badge dan tombol.
   String get shortName {
     switch (this) {
-      case PredictionModelType.netv2:
-        return 'NETV2';
       case PredictionModelType.svm:
         return 'SVM';
     }
@@ -29,8 +25,6 @@ extension PredictionModelTypeUiExt on PredictionModelType {
   /// Deskripsi singkat metode klasifikasi.
   String get description {
     switch (this) {
-      case PredictionModelType.netv2:
-        return 'Deep Learning CNN';
       case PredictionModelType.svm:
         return 'Fitur Warna & Tekstur';
     }

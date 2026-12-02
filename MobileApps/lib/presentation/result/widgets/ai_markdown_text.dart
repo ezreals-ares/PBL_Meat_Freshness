@@ -3,7 +3,7 @@ import '../../theme/theme.dart';
 
 /// Merender teks Markdown dari respons Gemini menjadi widget Flutter terstruktur
 /// tanpa ketergantungan package eksternal, dengan dukungan seleksi teks.
-class AiMarkdownText extends StatelessWidget {
+class AiMarkdownText extends StatefulWidget {
   final String data;
   final TextStyle? baseStyle;
 
@@ -14,18 +14,39 @@ class AiMarkdownText extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final effectiveStyle = baseStyle ??
+  State<AiMarkdownText> createState() => _AiMarkdownTextState();
+}
+
+class _AiMarkdownTextState extends State<AiMarkdownText> {
+  late Widget _cachedContent;
+
+  @override
+  void initState() {
+    super.initState();
+    _cachedContent = _buildMarkdownContent();
+  }
+
+  @override
+  void didUpdateWidget(covariant AiMarkdownText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.data != widget.data ||
+        oldWidget.baseStyle != widget.baseStyle) {
+      _cachedContent = _buildMarkdownContent();
+    }
+  }
+
+  Widget _buildMarkdownContent() {
+    final effectiveStyle = widget.baseStyle ??
         const TextStyle(
           fontSize: 14,
           height: 1.55,
           color: AppColors.textPrimary,
         );
 
-    final blocks = _parseMarkdownBlocks(data);
+    final blocks = _parseMarkdownBlocks(widget.data);
     if (blocks.isEmpty) {
       return SelectionArea(
-        child: Text(data.trim(), style: effectiveStyle),
+        child: Text(widget.data.trim(), style: effectiveStyle),
       );
     }
 
@@ -50,6 +71,11 @@ class AiMarkdownText extends StatelessWidget {
         children: children,
       ),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(child: _cachedContent);
   }
 
   double _spacingBetween(_MdBlock prev, _MdBlock next) {

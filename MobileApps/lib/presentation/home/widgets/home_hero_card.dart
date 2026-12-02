@@ -5,8 +5,13 @@ import '../../widgets/pressable_scale.dart';
 /// Hero banner Beranda dengan foto daging segar penuh dan gradasi merah daging.
 class HomeHeroCard extends StatelessWidget {
   final VoidCallback onStartCheck;
+  final GlobalKey? startCheckKey;
 
-  const HomeHeroCard({super.key, required this.onStartCheck});
+  const HomeHeroCard({
+    super.key,
+    required this.onStartCheck,
+    this.startCheckKey,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -69,46 +74,6 @@ class HomeHeroCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Positioned(
-                    top: 14,
-                    left: 16,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.42),
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.22),
-                          width: 1,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              color: AppColors.accent,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'AI VISION READY',
-                            style: AppTextStyles.labelSm.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.7,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -143,7 +108,10 @@ class HomeHeroCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  _MeatRedStartCta(onTap: onStartCheck),
+                  _MeatRedStartCta(
+                    ctaKey: startCheckKey,
+                    onTap: onStartCheck,
+                  ),
                 ],
               ),
             ),
@@ -156,8 +124,9 @@ class HomeHeroCard extends StatelessWidget {
 
 class _MeatRedStartCta extends StatelessWidget {
   final VoidCallback onTap;
+  final GlobalKey? ctaKey;
 
-  const _MeatRedStartCta({required this.onTap});
+  const _MeatRedStartCta({required this.onTap, this.ctaKey});
 
   @override
   Widget build(BuildContext context) {
@@ -165,6 +134,7 @@ class _MeatRedStartCta extends StatelessWidget {
       pressedScale: 0.98,
       onTap: onTap,
       child: Container(
+        key: ctaKey,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           gradient: const LinearGradient(

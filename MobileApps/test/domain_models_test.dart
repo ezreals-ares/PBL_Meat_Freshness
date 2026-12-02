@@ -85,14 +85,14 @@ void main() {
     const out1 = PredictionOutput(
       label: 'half_fresh',
       confidence: 0.82,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
       probabilities: {'fresh': 0.1, 'half_fresh': 0.82, 'spoiled': 0.08},
       meatCoverage: 0.64,
     );
     const out2 = PredictionOutput(
       label: 'half_fresh',
       confidence: 0.82,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
       probabilities: {'spoiled': 0.08, 'fresh': 0.1, 'half_fresh': 0.82},
       meatCoverage: 0.64,
     );

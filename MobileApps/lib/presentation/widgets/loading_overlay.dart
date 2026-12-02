@@ -4,42 +4,72 @@ import '../theme/theme.dart';
 /// Indikator loading modern dengan kartu putih melayang & aksen ruby/amber.
 class AppLoadingOverlay extends StatelessWidget {
   final String text;
+  final VoidCallback? onCancel;
 
-  const AppLoadingOverlay({super.key, this.text = 'MENGANALISIS GAMBAR...'});
+  const AppLoadingOverlay({
+    super.key,
+    this.text = 'MENGANALISIS GAMBAR...',
+    this.onCancel,
+  });
 
   // ─── Overlay management ───────────────────────────────────
   static OverlayEntry? _overlayEntry;
+  static int _activeToken = 0;
 
-  /// Tampilkan loading overlay di atas layar aktif.
-  static void show(
+  /// Apakah loading overlay sedang tampil.
+  static bool get isShowing => _overlayEntry != null;
+
+  /// Tampilkan loading overlay di atas layar aktif dan kembalikan token generasi overlay.
+  static int show(
     BuildContext context, {
     String text = 'MENGANALISIS GAMBAR...',
+    VoidCallback? onCancel,
   }) {
-    if (_overlayEntry != null) return;
-    _overlayEntry = OverlayEntry(
+    final previous = _overlayEntry;
+    _overlayEntry = null;
+    if (previous != null) {
+      try {
+        previous.remove();
+      } catch (_) {}
+    }
+
+    final token = ++_activeToken;
+    final entry = OverlayEntry(
       builder: (_) => Positioned.fill(
         child: Material(
           color: Colors.transparent,
-          child: AppLoadingOverlay(text: text),
+          child: AppLoadingOverlay(text: text, onCancel: onCancel),
         ),
       ),
     );
-    Overlay.of(context).insert(_overlayEntry!);
+    _overlayEntry = entry;
+    Overlay.of(context).insert(entry);
+    return token;
   }
 
-  /// Sembunyikan loading overlay.
-  static void hide() {
-    _overlayEntry?.remove();
+  /// Sembunyikan loading overlay; bila [token] diberikan, abaikan jika bukan token aktif.
+  static void hide({int? token}) {
+    if (token != null && token != _activeToken) return;
+    final entry = _overlayEntry;
     _overlayEntry = null;
+    if (entry != null) {
+      try {
+        entry.remove();
+      } catch (_) {}
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.textPrimary.withValues(alpha: 0.45),
-      alignment: Alignment.center,
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+    return Stack(
+      children: [
+        ModalBarrier(
+          dismissible: false,
+          color: AppColors.textPrimary.withValues(alpha: 0.45),
+        ),
+        Center(
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
           vertical: AppSpacing.xl,
@@ -88,9 +118,24 @@ class AppLoadingOverlay extends StatelessWidget {
               ),
               textAlign: TextAlign.center,
             ),
+            if (onCancel != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              TextButton.icon(
+                key: const Key('loading_overlay_cancel_button'),
+                onPressed: onCancel,
+                icon: const Icon(Icons.close_rounded, size: 18),
+                label: const Text('BATALKAN'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  textStyle: AppTextStyles.labelLg,
+                ),
+              ),
+            ],
           ],
         ),
       ),
+      ),
+      ],
     );
   }
 }

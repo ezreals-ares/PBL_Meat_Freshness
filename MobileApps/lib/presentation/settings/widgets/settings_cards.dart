@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../../core/constants.dart';
-import '../../../domain/models/prediction_model_type.dart';
-import '../../theme/result_ui_ext.dart';
 import '../../theme/theme.dart';
 import '../../widgets/pressable_scale.dart';
 import '../../widgets/safety_notice_card.dart';
@@ -50,137 +47,6 @@ class SettingsSectionHeader extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Kartu pemilih model AI bawaan (`MobileNetV2` vs `SVM`).
-class DefaultModelCard extends StatelessWidget {
-  final PredictionModelType selectedModel;
-  final ValueChanged<PredictionModelType> onSelectModel;
-
-  const DefaultModelCard({
-    super.key,
-    required this.selectedModel,
-    required this.onSelectModel,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.bgSurface,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: AppColors.borderSubtle, width: 1),
-        boxShadow: [AppShadows.softCard()],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Model yang dipilih akan otomatis aktif saat Anda membuka pratinjau foto.',
-            style: AppTextStyles.bodySm.copyWith(
-              color: AppColors.textSecondary,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 12),
-          ...PredictionModelType.values.map((model) {
-            final isSelected = selectedModel == model;
-            final isLast = model == PredictionModelType.values.last;
-            return Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
-              child: PressableScale(
-                pressedScale: 0.985,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  onSelectModel(model);
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppColors.primarySoft.withValues(alpha: 0.55)
-                        : AppColors.surfaceContainer,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(
-                      color: isSelected
-                          ? AppColors.primary
-                          : AppColors.borderSubtle,
-                      width: isSelected ? 1.5 : 1,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? AppColors.primary
-                              : AppColors.bgSurface,
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: Icon(
-                          model == PredictionModelType.netv2
-                              ? Icons.hub_rounded
-                              : Icons.tune_rounded,
-                          size: 20,
-                          color: isSelected
-                              ? Colors.white
-                              : AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              model.displayName,
-                              style: AppTextStyles.labelMd.copyWith(
-                                color: isSelected
-                                    ? AppColors.primaryDark
-                                    : AppColors.textPrimary,
-                                fontWeight: FontWeight.w800,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              model.description,
-                              style: AppTextStyles.bodySm.copyWith(
-                                color: AppColors.textSecondary,
-                                fontSize: 12,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Icon(
-                        isSelected
-                            ? Icons.check_circle_rounded
-                            : Icons.radio_button_unchecked_rounded,
-                        size: 22,
-                        color: isSelected
-                            ? AppColors.primary
-                            : AppColors.textTertiary,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          }),
-        ],
-      ),
     );
   }
 }
@@ -523,6 +389,132 @@ class _PermissionRow extends StatelessWidget {
   }
 }
 
+/// Kartu pengaturan aktif/nonaktif FTUE (First Time User Experience / Coach Marks).
+class FtueSettingsCard extends StatelessWidget {
+  final bool isEnabled;
+  final ValueChanged<bool> onToggle;
+  final VoidCallback onReplayTour;
+
+  const FtueSettingsCard({
+    super.key,
+    required this.isEnabled,
+    required this.onToggle,
+    required this.onReplayTour,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.bgSurface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: AppColors.borderSubtle, width: 1),
+        boxShadow: [AppShadows.softCard()],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: isEnabled
+                      ? AppColors.accentSoft
+                      : AppColors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  Icons.tips_and_updates_rounded,
+                  size: 20,
+                  color:
+                      isEnabled ? AppColors.amberInk : AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Panduan Pengguna (FTUE)',
+                      style: AppTextStyles.labelMd.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isEnabled
+                          ? 'Tampilkan Coach Marks & tooltip panduan saat menggunakan fitur utama.'
+                          : 'Coach Marks & tooltip panduan sedang dinonaktifkan.',
+                      style: AppTextStyles.bodySm.copyWith(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Switch(
+                key: const Key('ftue_settings_switch'),
+                value: isEnabled,
+                activeThumbColor: Colors.white,
+                activeTrackColor: AppColors.primary,
+                onChanged: onToggle,
+              ),
+            ],
+          ),
+          if (isEnabled) ...[
+            const SizedBox(height: 12),
+            PressableScale(
+              onTap: onReplayTour,
+              child: Container(
+                key: const Key('ftue_replay_button'),
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.replay_rounded,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'ULANGI PANDUAN (COACH MARKS)',
+                        style: AppTextStyles.labelSm.copyWith(
+                          color: AppColors.primaryDark,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// Kartu panduan pengambilan foto akurat agar model AI bekerja optimal.
 class PhotoGuideCard extends StatelessWidget {
   const PhotoGuideCard({super.key});
@@ -647,7 +639,7 @@ class AboutAppCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Versi 1.0.0 • MobileNetV2 & SVM',
+                          'Versi 1.0.0 • Support Vector Machine (SVM)',
                           style: AppTextStyles.bodySm.copyWith(
                             color: AppColors.textSecondary,
                             fontSize: 12,
@@ -660,7 +652,7 @@ class AboutAppCard extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                'Sistem deteksi awal kesegaran daging berbasis citra dengan dua pilihan model AI: MobileNetV2 (Deep Learning CNN) dan Support Vector Machine (ekstraksi fitur warna & tekstur).',
+                'Sistem deteksi awal kesegaran daging berbasis citra menggunakan model AI Support Vector Machine (SVM) dengan ekstraksi fitur warna dan tekstur.',
                 style: AppTextStyles.bodySm.copyWith(
                   color: AppColors.textSecondary,
                   fontSize: 12.5,

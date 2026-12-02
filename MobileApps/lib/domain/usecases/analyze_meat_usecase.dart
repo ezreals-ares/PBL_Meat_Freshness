@@ -1,3 +1,4 @@
+import '../../core/cancellation.dart';
 import '../../core/constants.dart';
 import '../../core/failures.dart';
 import '../models/classification_result.dart';
@@ -7,7 +8,7 @@ import '../repositories/image_storage_repository.dart';
 import '../repositories/meat_classifier_repository.dart';
 
 /// Use case bisnis untuk alur analisis kesegaran daging:
-/// 1. Klasifikasi gambar sumber via [MeatClassifierRepository] (`netv2` atau `svm`).
+/// 1. Klasifikasi gambar sumber via [MeatClassifierRepository] (`svm`).
 /// 2. Tolak objek non-daging tanpa menulis salinan permanen maupun SQLite.
 /// 3. Untuk daging valid, salin gambar via [ImageStorageRepository], lalu simpan ke [ClassificationRepository].
 ///
@@ -30,7 +31,8 @@ class AnalyzeMeatUseCase {
 
   Future<({ClassificationResult? result, Failure? failure})> call({
     required String sourceImagePath,
-    required PredictionModelType modelType,
+    PredictionModelType modelType = PredictionModelType.svm,
+    CancellationSignal? cancellation,
   }) async {
     final trimmedSource = sourceImagePath.trim();
     if (trimmedSource.isEmpty) {
@@ -44,7 +46,11 @@ class AnalyzeMeatUseCase {
     final prediction = await _classifierRepository.classify(
       imagePath: trimmedSource,
       modelType: modelType,
+      cancellation: cancellation,
     );
+    if (cancellation?.isCancelled ?? false) {
+      return (result: null, failure: const CancelledFailure());
+    }
     final output = prediction.output;
     if (prediction.failure != null || output == null) {
       return (
@@ -85,6 +91,10 @@ class AnalyzeMeatUseCase {
             const LocalFailure('Gagal memperoleh lokasi gambar tersimpan.'),
       );
     }
+    if (cancellation?.isCancelled ?? false) {
+      await _imageStorageRepository.deleteScanImage(storedPath);
+      return (result: null, failure: const CancelledFailure());
+    }
 
     // 4. Simpan riwayat ke SQLite; bersihkan file salinan jika save gagal
     final result = ClassificationResult(
@@ -99,6 +109,14 @@ class AnalyzeMeatUseCase {
     );
 
     final saved = await _classificationRepository.save(result);
+    if (cancellation?.isCancelled ?? false) {
+      if (saved.failure == null && saved.result?.id != null) {
+        await _classificationRepository.delete(saved.result!.id!);
+      } else if (saved.failure == null) {
+        await _imageStorageRepository.deleteScanImage(storedPath);
+      }
+      return (result: null, failure: const CancelledFailure());
+    }
     if (saved.failure != null) {
       await _imageStorageRepository.deleteScanImage(storedPath);
     }

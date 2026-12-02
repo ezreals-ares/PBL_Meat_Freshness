@@ -3,12 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import '../../domain/repositories/server_health_repository.dart';
-import '../providers/scan_provider.dart';
+import '../providers/ftue_provider.dart';
 import '../theme/theme.dart';
 import '../widgets/curved_app_bar.dart';
 import 'widgets/settings_cards.dart';
 
-/// Layar Pengaturan — preferensi model AI, status server, izin perangkat, dan panduan.
+/// Layar Pengaturan — status server, izin perangkat, dan panduan.
 class SettingsScreen extends StatefulWidget {
   final Future<({bool cameraGranted, bool galleryGranted})> Function()?
       loadPermissions;
@@ -36,6 +36,7 @@ class _SettingsScreenState extends State<SettingsScreen>
 
   bool _cameraGranted = false;
   bool _galleryGranted = false;
+  bool _fallbackFtueEnabled = true;
 
   @override
   void initState() {
@@ -170,9 +171,30 @@ class _SettingsScreenState extends State<SettingsScreen>
     }
   }
 
+  Future<void> _handleToggleFtue(bool value, FtueProvider? ftueProvider) async {
+    if (ftueProvider != null) {
+      await ftueProvider.setFtueEnabled(value);
+    } else {
+      setState(() => _fallbackFtueEnabled = value);
+    }
+  }
+
+  Future<void> _handleReplayFtue(FtueProvider? ftueProvider) async {
+    if (ftueProvider != null) {
+      await ftueProvider.resetTours();
+    } else {
+      setState(() => _fallbackFtueEnabled = true);
+    }
+    if (!mounted) return;
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final scanProvider = context.watch<ScanProvider>();
+    final ftueProvider = Provider.of<FtueProvider?>(context);
+    final isFtueEnabled = ftueProvider?.isFtueEnabled ?? _fallbackFtueEnabled;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -209,16 +231,6 @@ class _SettingsScreenState extends State<SettingsScreen>
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SettingsSectionHeader(
-                      title: 'Preferensi Analisis AI',
-                      badgeText: 'MODEL',
-                    ),
-                    const SizedBox(height: 10),
-                    DefaultModelCard(
-                      selectedModel: scanProvider.selectedModel,
-                      onSelectModel: scanProvider.selectModel,
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    const SettingsSectionHeader(
                       title: 'Status Server AI',
                       badgeText: 'KONEKSI',
                     ),
@@ -248,6 +260,13 @@ class _SettingsScreenState extends State<SettingsScreen>
                       badgeText: 'INFO',
                     ),
                     const SizedBox(height: 10),
+                    FtueSettingsCard(
+                      isEnabled: isFtueEnabled,
+                      onToggle: (value) =>
+                          _handleToggleFtue(value, ftueProvider),
+                      onReplayTour: () => _handleReplayFtue(ftueProvider),
+                    ),
+                    const SizedBox(height: 12),
                     const PhotoGuideCard(),
                     const SizedBox(height: 12),
                     const AboutAppCard(),
