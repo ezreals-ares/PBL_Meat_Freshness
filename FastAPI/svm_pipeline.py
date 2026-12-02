@@ -153,13 +153,6 @@ def prepare_bgr_image(image: Image.Image) -> np.ndarray:
     return img_u8.astype(np.float32) / 255.0
 
 
-def estimate_meat_coverage(image: Image.Image) -> tuple[float, bool]:
-    """Hitung estimasi cakupan area daging [0.0, 1.0] beserta status fallback segmentasi."""
-    img01 = prepare_bgr_image(image)
-    _, fallback, coverage = segment_meat_with_coverage(img01)
-    return coverage, fallback
-
-
 def preprocess_for_svm(image: Image.Image) -> tuple[np.ndarray, bool]:
     """Siapkan foto -> (fitur 1x183, segmentation_fallback)."""
     img01 = prepare_bgr_image(image)
