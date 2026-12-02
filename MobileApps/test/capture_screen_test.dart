@@ -502,4 +502,95 @@ void main() {
     expect(flashRect.top, greaterThan(topRightBracketRect.bottom));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Tombol AMBIL FOTO nonaktif saat kamera masih initializing dan tidak memicu fallback kamera',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+    final initCompleter = Completer<void>();
+    final fakeCamera = _FakeCaptureCameraService(initCompleter: initCompleter);
+    var fallbackCalled = false;
+
+    await tester.pumpWidget(
+      wrapWithApp(
+        CaptureScreen(
+          isActive: true,
+          cameraService: fakeCamera,
+          onFallbackCamera: () async {
+            fallbackCalled = true;
+            return '/tmp/fallback.jpg';
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(fakeCamera.initializeCount, 1);
+
+    final shutterFinder = find.byKey(const Key('capture_shutter_button'));
+    await tester.ensureVisible(shutterFinder);
+    await tester.tap(shutterFinder, warnIfMissed: false);
+    await tester.pump();
+
+    expect(fallbackCalled, isFalse);
+    expect(find.byType(PreviewScreen), findsNothing);
+
+    initCompleter.complete();
+    await tester.pump();
+    expect(find.byKey(const Key('fake_camera_preview')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Kamera tidak menyala kembali di balik layar saat PreviewScreen melakukan pushReplacement',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+    final fakeCamera = _FakeCaptureCameraService();
+
+    await tester.pumpWidget(
+      wrapWithApp(CaptureScreen(isActive: true, cameraService: fakeCamera)),
+    );
+    await tester.pump();
+    expect(fakeCamera.initializeCount, 1);
+
+    final shutterFinder = find.byKey(const Key('capture_shutter_button'));
+    await tester.ensureVisible(shutterFinder);
+    await tester.tap(shutterFinder);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    expect(find.byType(PreviewScreen), findsOneWidget);
+    expect(fakeCamera.initializeCount, 1);
+
+    // Simulasikan ResultScreen menggantikan PreviewScreen (pushReplacement).
+    final previewContext = tester.element(find.byType(PreviewScreen));
+    unawaited(
+      Navigator.of(previewContext).pushReplacement(
+        MaterialPageRoute(
+          builder: (resultContext) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () => Navigator.of(resultContext).pop(),
+              child: const Text('TUTUP HASIL'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    // Saat berada di layar Hasil, kamera TIDAK boleh menyala ulang diam-diam.
+    expect(find.text('TUTUP HASIL'), findsOneWidget);
+    expect(fakeCamera.initializeCount, 1);
+
+    // Saat layar Hasil ditutup kembali ke CaptureScreen, kamera baru menyala ulang.
+    await tester.tap(find.text('TUTUP HASIL'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    expect(fakeCamera.initializeCount, 2);
+    expect(find.byKey(const Key('fake_camera_preview')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

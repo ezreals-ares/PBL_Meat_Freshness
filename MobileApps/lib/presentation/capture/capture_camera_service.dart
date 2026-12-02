@@ -158,51 +158,57 @@ class DeviceCaptureCameraService implements CaptureCameraService {
   }
 
   @override
-  Future<String?> takePicture() async {
-    final controller = _controller;
-    if (controller == null ||
-        !controller.value.isInitialized ||
-        controller.value.isTakingPicture) {
-      return null;
-    }
+  Future<String?> takePicture() {
+    return _runSerialized(() async {
+      final controller = _controller;
+      if (controller == null ||
+          !controller.value.isInitialized ||
+          controller.value.isTakingPicture) {
+        return null;
+      }
 
-    final file = await controller.takePicture();
-    return file.path;
+      final file = await controller.takePicture();
+      return file.path;
+    });
   }
 
   @override
-  Future<bool> toggleFlash() async {
-    final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) {
-      return false;
-    }
+  Future<bool> toggleFlash() {
+    return _runSerialized(() async {
+      final controller = _controller;
+      if (controller == null || !controller.value.isInitialized) {
+        return false;
+      }
 
-    final nextFlashOn = !_isFlashOn;
-    await controller.setFlashMode(
-      nextFlashOn ? FlashMode.torch : FlashMode.off,
-    );
-    _isFlashOn = nextFlashOn;
-    return _isFlashOn;
+      final nextFlashOn = !_isFlashOn;
+      await controller.setFlashMode(
+        nextFlashOn ? FlashMode.torch : FlashMode.off,
+      );
+      _isFlashOn = nextFlashOn;
+      return _isFlashOn;
+    });
   }
 
   @override
-  Future<void> setFocusPoint(Offset normalizedPoint) async {
-    final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) {
-      return;
-    }
+  Future<void> setFocusPoint(Offset normalizedPoint) {
+    return _runSerialized(() async {
+      final controller = _controller;
+      if (controller == null || !controller.value.isInitialized) {
+        return;
+      }
 
-    final clamped = Offset(
-      normalizedPoint.dx.clamp(0.0, 1.0).toDouble(),
-      normalizedPoint.dy.clamp(0.0, 1.0).toDouble(),
-    );
+      final clamped = Offset(
+        normalizedPoint.dx.clamp(0.0, 1.0).toDouble(),
+        normalizedPoint.dy.clamp(0.0, 1.0).toDouble(),
+      );
 
-    try {
-      await controller.setFocusPoint(clamped);
-    } catch (_) {}
-    try {
-      await controller.setExposurePoint(clamped);
-    } catch (_) {}
+      try {
+        await controller.setFocusPoint(clamped);
+      } catch (_) {}
+      try {
+        await controller.setExposurePoint(clamped);
+      } catch (_) {}
+    });
   }
 
   @override

@@ -47,6 +47,7 @@ class _CaptureScreenState extends State<CaptureScreen>
   bool _isFlashOn = false;
   bool _isCapturing = false;
   bool _isRouteCovered = false;
+  bool _isHostingRouteCurrent = true;
   bool _isRequestingPermission = false;
   bool _openedSystemSettings = false;
   bool _permissionDeniedThisSession = false;
@@ -61,7 +62,8 @@ class _CaptureScreenState extends State<CaptureScreen>
   OverlayEntry? _scanTourOverlay;
   bool _scanTourScheduled = false;
 
-  bool get _shouldCameraBeActive => widget.isActive && !_isRouteCovered;
+  bool get _shouldCameraBeActive =>
+      widget.isActive && !_isRouteCovered && _isHostingRouteCurrent;
 
   bool _isPermissionCameraException(CameraException e) {
     final code = e.code.toLowerCase();
@@ -114,6 +116,22 @@ class _CaptureScreenState extends State<CaptureScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+    if (_isHostingRouteCurrent != isCurrent) {
+      _isHostingRouteCurrent = isCurrent;
+      if (!isCurrent) {
+        _removeScanTourOverlay();
+        if (!_isRouteCovered) {
+          unawaited(_deactivateCamera(clearFrozenCapture: true));
+        }
+      } else if (_shouldCameraBeActive &&
+          !_permissionDeniedThisSession &&
+          _cameraStatus != CaptureCameraStatus.ready &&
+          _cameraStatus != CaptureCameraStatus.initializing) {
+        _frozenCapturePath = null;
+        unawaited(_activateCamera(allowPrompt: false));
+      }
+    }
     Provider.of<FtueProvider?>(context);
     _syncScanTourOverlay();
   }
@@ -124,7 +142,11 @@ class _CaptureScreenState extends State<CaptureScreen>
     if (!oldWidget.isActive && widget.isActive) {
       _frozenCapturePath = null;
       _permissionDeniedThisSession = false;
-      unawaited(_activateCamera());
+      if (_shouldCameraBeActive &&
+          _cameraStatus != CaptureCameraStatus.ready &&
+          _cameraStatus != CaptureCameraStatus.initializing) {
+        unawaited(_activateCamera());
+      }
     } else if (oldWidget.isActive && !widget.isActive) {
       _removeScanTourOverlay();
       unawaited(_deactivateCamera(clearFrozenCapture: true));
@@ -394,7 +416,11 @@ class _CaptureScreenState extends State<CaptureScreen>
   }
 
   Future<void> _handleCaptureAction() async {
-    if (_isCapturing) return;
+    if (_isCapturing ||
+        _cameraStatus == CaptureCameraStatus.initializing ||
+        _cameraStatus == CaptureCameraStatus.idle) {
+      return;
+    }
 
     if (_cameraStatus == CaptureCameraStatus.ready &&
         _cameraService.isInitialized) {
@@ -403,17 +429,20 @@ class _CaptureScreenState extends State<CaptureScreen>
         final path = await _cameraService.takePicture();
         if (path != null && mounted) {
           _isRouteCovered = true;
-          _removeScanTourOverlay();
-          await _deactivateCamera(freezeImagePath: path);
-          if (!mounted) return;
-          setState(() => _isCapturing = false);
-          await _navigateToPreview(path);
-          _isRouteCovered = false;
-          if (mounted) {
-            if (widget.isActive) {
-              unawaited(_activateCamera(allowPrompt: false));
-            } else if (_frozenCapturePath != null) {
-              setState(() => _frozenCapturePath = null);
+          try {
+            _removeScanTourOverlay();
+            await _deactivateCamera(freezeImagePath: path);
+            if (!mounted) return;
+            setState(() => _isCapturing = false);
+            await _navigateToPreview(path);
+          } finally {
+            _isRouteCovered = false;
+            if (mounted) {
+              if (_shouldCameraBeActive) {
+                unawaited(_activateCamera(allowPrompt: false));
+              } else if (_frozenCapturePath != null) {
+                setState(() => _frozenCapturePath = null);
+              }
             }
           }
         } else if (mounted) {
@@ -473,8 +502,12 @@ class _CaptureScreenState extends State<CaptureScreen>
       }
     } finally {
       _isRouteCovered = false;
-      if (mounted && widget.isActive) {
-        unawaited(_activateCamera(allowPrompt: false));
+      if (mounted) {
+        if (_shouldCameraBeActive) {
+          unawaited(_activateCamera(allowPrompt: false));
+        } else if (_frozenCapturePath != null) {
+          setState(() => _frozenCapturePath = null);
+        }
       }
     }
   }
@@ -503,8 +536,12 @@ class _CaptureScreenState extends State<CaptureScreen>
       }
     } finally {
       _isRouteCovered = false;
-      if (mounted && widget.isActive) {
-        unawaited(_activateCamera(allowPrompt: false));
+      if (mounted) {
+        if (_shouldCameraBeActive) {
+          unawaited(_activateCamera(allowPrompt: false));
+        } else if (_frozenCapturePath != null) {
+          setState(() => _frozenCapturePath = null);
+        }
       }
     }
   }
@@ -544,6 +581,9 @@ class _CaptureScreenState extends State<CaptureScreen>
     final previewWidget = _cameraStatus == CaptureCameraStatus.ready
         ? _cameraService.buildPreview(context)
         : null;
+    final isCameraBusy = _isCapturing ||
+        _cameraStatus == CaptureCameraStatus.initializing ||
+        _cameraStatus == CaptureCameraStatus.idle;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -597,7 +637,7 @@ class _CaptureScreenState extends State<CaptureScreen>
                       child: CaptureShutterButton(
                         key: const Key('capture_shutter_button'),
                         isCapturing: _isCapturing,
-                        onTap: _handleCaptureAction,
+                        onTap: isCameraBusy ? null : _handleCaptureAction,
                       ),
                     ),
                     const SizedBox(height: 10),

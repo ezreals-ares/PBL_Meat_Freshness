@@ -279,8 +279,10 @@ class _ShellScreenState extends State<ShellScreen>
   @override
   Widget build(BuildContext context) {
     final allowTabFtue = _isRouteTop && _previousIndex == null;
-    // Pertahankan kamera tetap aktif saat tab Pindai masih tampil selama animasi keluar.
-    final isCaptureActive = _currentIndex == 1 || _previousIndex == 1;
+    // Pertahankan kamera tetap aktif saat tab Pindai masih tampil selama animasi keluar,
+    // namun tetap nonaktifkan saat ShellScreen tertutup sub-rute (Preview/Result).
+    final isCaptureActive =
+        _isRouteTop && (_currentIndex == 1 || _previousIndex == 1);
     final tabOrder = <int>[
       for (var i = 0; i < 3; i++)
         if (i != _currentIndex) i,
