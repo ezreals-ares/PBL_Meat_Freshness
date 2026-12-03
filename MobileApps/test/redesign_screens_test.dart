@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -131,6 +132,17 @@ LlmAdviceRepository _buildLlmAdviceRepository() {
   );
 }
 
+/// Mengurai nama aset dari sebuah `ImageProvider`, menembus pembungkus
+/// `ResizeImage` yang otomatis dibuat `Image.asset(cacheWidth/cacheHeight: ...)`.
+String _assetNameOf(ImageProvider provider) {
+  ImageProvider current = provider;
+  while (current is ResizeImage) {
+    current = current.imageProvider;
+  }
+  expect(current, isA<AssetImage>());
+  return (current as AssetImage).assetName;
+}
+
 void main() {
   void setNarrowPhoneViewport(WidgetTester tester) {
     tester.view.physicalSize = const Size(360, 800);
@@ -178,7 +190,9 @@ void main() {
     expect(find.text('AMBIL ATAU PILIH FOTO'), findsOneWidget);
     expect(find.text('ANALISIS VISUAL'), findsNothing);
     expect(find.text('TARGET: DAGING'), findsNothing);
-    expect(find.text('AMBIL FOTO'), findsOneWidget);
+    // Hanya tombol utama yang menampilkan MULAI KAMERA saat kamera idle.
+    expect(find.text('MULAI KAMERA'), findsOneWidget);
+    expect(find.text('AMBIL FOTO'), findsNothing);
     expect(find.text('UNGGAH FOTO'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -248,6 +262,10 @@ void main() {
     expect(find.text('DISTRIBUSI PROBABILITAS'), findsOneWidget);
     expect(find.text('PINDAI LAGI'), findsOneWidget);
     expect(find.text('SELESAI'), findsOneWidget);
+
+    // Header Hasil Pindai tidak menampilkan ikon aplikasi di pojok kanan atas.
+    expect(find.byKey(const Key('result_app_icon')), findsNothing);
+    expect(find.byIcon(Icons.restaurant_menu_rounded), findsNothing);
     expect(tester.takeException(), isNull);
 
     // Ketuk preview foto untuk membuka tampilan layar penuh (fullscreen)
@@ -396,7 +414,7 @@ void main() {
   });
 
   testWidgets(
-      'ShellScreen tidak me-remount CaptureScreen atau melepas kamera saat transisi Pindai ke Beranda dan Pindai ke Riwayat',
+      'ShellScreen tidak me-remount CaptureScreen dan tidak menyalakan kamera otomatis saat transisi tab',
       (WidgetTester tester) async {
     setNarrowPhoneViewport(tester);
     final fakeCamera = _TrackingFakeCameraService();
@@ -421,12 +439,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(fakeCamera.initializeCalls, 0);
 
-    // Beranda -> Pindai
+    // Beranda -> Pindai: kamera TIDAK menyala otomatis.
     await tester.tap(find.text('PINDAI'));
     await tester.pump(const Duration(milliseconds: 150));
     await tester.pump(const Duration(milliseconds: 220));
-    expect(fakeCamera.initializeCalls, 1);
+    expect(fakeCamera.initializeCalls, 0);
     expect(fakeCamera.disposeCalls, 0);
+    expect(
+      find.byKey(const Key('capture_start_camera_button')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('capture_shutter_button')),
+        matching: find.text('MULAI KAMERA'),
+      ),
+      findsOneWidget,
+    );
+
+    // Pengguna menyalakan kamera secara manual lewat tombol utama.
+    await tester.ensureVisible(find.byKey(const Key('capture_shutter_button')));
+    await tester.tap(find.byKey(const Key('capture_shutter_button')));
+    await tester.pump();
+    await tester.pump();
+    expect(fakeCamera.initializeCalls, 1);
     expect(find.byKey(const Key('fake_live_camera_preview')), findsOneWidget);
 
     // Pindai -> Beranda: kamera tidak dilepas sebelum animasi keluar selesai
@@ -438,12 +474,19 @@ void main() {
     expect(fakeCamera.disposeCalls, 1);
     expect(find.text('MEATFRESH AI'), findsOneWidget);
 
-    // Kembali ke Pindai -> Pindai ke Riwayat
+    // Kembali ke Pindai -> kamera tetap idle (tidak menyala otomatis).
     await tester.tap(find.text('PINDAI'));
     await tester.pump(const Duration(milliseconds: 150));
     await tester.pump(const Duration(milliseconds: 220));
-    expect(fakeCamera.initializeCalls, 2);
+    expect(fakeCamera.initializeCalls, 1);
     expect(fakeCamera.disposeCalls, 1);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('capture_shutter_button')),
+        matching: find.text('MULAI KAMERA'),
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('RIWAYAT').last);
     await tester.pump(const Duration(milliseconds: 20));
@@ -456,6 +499,96 @@ void main() {
     await tester.pumpAndSettle();
     expect(fakeCamera.disposeCalls, 2);
     expect(find.text('RIWAYAT SCAN'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'ShellScreen melanjutkan sesi kamera Pindai setelah sub-rute ditutup tanpa menekan MULAI KAMERA lagi',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+    final fakeCamera = _TrackingFakeCameraService();
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => _buildScanProvider()),
+          ChangeNotifierProvider(
+            create: (_) =>
+                HistoryProvider(repository: _StubClassificationRepository()),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: ShellScreen(captureCameraService: fakeCamera),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('PINDAI'));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(fakeCamera.initializeCalls, 0);
+
+    // Pengguna menyalakan kamera sekali lewat MULAI KAMERA.
+    await tester.ensureVisible(find.byKey(const Key('capture_shutter_button')));
+    await tester.tap(find.byKey(const Key('capture_shutter_button')));
+    await tester.pump();
+    await tester.pump();
+    expect(fakeCamera.initializeCalls, 1);
+    expect(find.byKey(const Key('fake_live_camera_preview')), findsOneWidget);
+
+    // Sub-rute menutup ShellScreen: kamera dilepas, sesi tetap dipertahankan.
+    final shellContext = tester.element(find.text('PINDAI'));
+    unawaited(
+      Navigator.of(shellContext).push(
+        MaterialPageRoute(
+          builder: (_) => const Scaffold(body: Text('HALAMAN LAIN')),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('HALAMAN LAIN'), findsOneWidget);
+    expect(fakeCamera.initializeCalls, 1);
+    expect(find.byKey(const Key('fake_live_camera_preview')), findsNothing);
+
+    Navigator.of(tester.element(find.text('HALAMAN LAIN'))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+
+    // Kembali ke tab Pindai: kamera menyala lagi otomatis.
+    expect(fakeCamera.initializeCalls, 2);
+    expect(find.byKey(const Key('fake_live_camera_preview')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('HomeScreen menampilkan ikon aplikasi dari aset pada 360dp',
+      (WidgetTester tester) async {
+    setNarrowPhoneViewport(tester);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: const HomeScreen(),
+      ),
+    );
+    await tester.pump();
+
+    final iconFinder = find.byKey(const Key('home_app_icon'));
+    expect(iconFinder, findsOneWidget);
+    expect(tester.getSize(iconFinder), const Size(46, 46));
+
+    final iconImage = tester.widget<Image>(
+      find.descendant(of: iconFinder, matching: find.byType(Image)),
+    );
+    // `Image.asset(cacheWidth/cacheHeight: ...)` membungkus `AssetImage` dalam
+    // `ResizeImage`, jadi nama aset diurai lewat helper yang menembus wrapper.
+    expect(iconImage.image, isA<ResizeImage>());
+    expect(_assetNameOf(iconImage.image), 'assets/images/icon_app.png');
+    expect(iconImage.fit, BoxFit.cover);
+    expect(iconImage.gaplessPlayback, isTrue);
     expect(tester.takeException(), isNull);
   });
 
@@ -486,7 +619,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('PENGATURAN'), findsOneWidget);
-    expect(find.text('Status Server AI'), findsOneWidget);
+    expect(find.text('Status Server AI'), findsNothing);
+    expect(find.text('Izin Perangkat'), findsOneWidget);
     expect(find.text('Preferensi Analisis AI'), findsNothing);
     expect(tester.takeException(), isNull);
   });

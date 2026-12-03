@@ -31,7 +31,6 @@ class HistoryScreen extends StatefulWidget {
 class _HistoryScreenState extends State<HistoryScreen> {
   final GlobalKey _filterChipsTourKey = GlobalKey();
   final GlobalKey _historyContentTourKey = GlobalKey();
-  final GlobalKey _exportButtonTourKey = GlobalKey();
 
   OverlayEntry? _historyTourOverlay;
   bool _historyTourScheduled = false;
@@ -98,14 +97,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
             : 'Setiap hasil scan daging tersimpan otomatis di sini. Ketuk kartu hasil kapan saja untuk melihat detail & konsultasi AI.',
         icon: hasItems ? Icons.checklist_rounded : Icons.receipt_long_rounded,
         borderRadius: hasItems ? AppRadius.lg : AppRadius.xl,
-      ),
-      CoachMarkStep(
-        targetKey: _exportButtonTourKey,
-        title: 'Ringkasan & Ekspor Data',
-        description:
-            'Pantau total sampel daging yang sudah dianalisis dan gunakan tombol Ekspor untuk mengunduh laporan.',
-        icon: Icons.download_rounded,
-        borderRadius: AppRadius.full,
       ),
     ];
   }
@@ -309,7 +300,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _buildHeader(context, items.length),
+                          _buildHeader(items.length),
                           const SizedBox(height: AppSpacing.md),
                           KeyedSubtree(
                             key: _filterChipsTourKey,
@@ -437,72 +428,24 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   // ─── HEADER ───────────────────────────────────────────────
-  Widget _buildHeader(BuildContext context, int totalCount) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+  Widget _buildHeader(int totalCount) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('RIWAYAT SCAN', style: AppTextStyles.headlineLgMobile),
-              const SizedBox(height: 4),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.primarySoft,
-                  borderRadius: BorderRadius.circular(AppRadius.full),
-                ),
-                child: Text(
-                  '$totalCount SAMPEL DIANALISIS',
-                  style: AppTextStyles.labelSm.copyWith(
-                    color: AppColors.primaryDark,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
-                  ),
-                ),
-              ),
-            ],
+        Text('RIWAYAT SCAN', style: AppTextStyles.headlineLgMobile),
+        const SizedBox(height: 4),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          decoration: BoxDecoration(
+            color: AppColors.primarySoft,
+            borderRadius: BorderRadius.circular(AppRadius.full),
           ),
-        ),
-        KeyedSubtree(
-          key: _exportButtonTourKey,
-          child: PressableScale(
-            pressedScale: 0.96,
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Fitur ekspor segera hadir')),
-              );
-            },
-            child: Container(
-              height: 42,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                color: AppColors.bgSurface,
-                borderRadius: BorderRadius.circular(AppRadius.full),
-                border: Border.all(color: AppColors.borderSubtle, width: 1),
-                boxShadow: [AppShadows.softSm()],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.download_rounded,
-                    size: 18,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'EKSPOR',
-                    style: AppTextStyles.labelSm.copyWith(
-                      color: AppColors.primaryDark,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
-                    ),
-                  ),
-                ],
-              ),
+          child: Text(
+            '$totalCount SAMPEL DIANALISIS',
+            style: AppTextStyles.labelSm.copyWith(
+              color: AppColors.primaryDark,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.6,
             ),
           ),
         ),

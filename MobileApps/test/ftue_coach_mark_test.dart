@@ -342,7 +342,7 @@ void main() {
     });
 
     testWidgets(
-        'CaptureScreen menampilkan 3 langkah Coach Marks Pindai setelah kamera siap pada 360dp',
+        'CaptureScreen menampilkan 3 langkah Coach Marks Pindai saat kamera idle pada 360dp',
         (WidgetTester tester) async {
       setNarrowPhoneViewport(tester);
       final ftueProvider = FtueProvider(
@@ -374,6 +374,18 @@ void main() {
       expect(find.byKey(const Key('coach_mark_card')), findsOneWidget);
       expect(find.text('1 / 3'), findsOneWidget);
       expect(find.text('Kotak Kamera Langsung'), findsOneWidget);
+      // Kamera belum dinyalakan otomatis, tombol di box kamera tidak ada dan tombol utama menampilkan MULAI KAMERA.
+      expect(
+        find.byKey(const Key('capture_start_camera_button')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('capture_shutter_button')),
+          matching: find.text('MULAI KAMERA'),
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.byKey(const Key('coach_mark_next_button')));
@@ -538,7 +550,7 @@ void main() {
     });
 
     testWidgets(
-        'HistoryScreen menampilkan 3 langkah Coach Marks saat kosong pada 360dp',
+        'HistoryScreen menampilkan 2 langkah Coach Marks saat kosong pada 360dp',
         (WidgetTester tester) async {
       setNarrowPhoneViewport(tester);
       final ftueProvider = FtueProvider(
@@ -568,20 +580,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('coach_mark_card')), findsOneWidget);
-      expect(find.text('1 / 3'), findsOneWidget);
+      expect(find.text('1 / 2'), findsOneWidget);
       expect(find.text('Filter Status Daging'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.byKey(const Key('coach_mark_next_button')));
       await tester.pumpAndSettle();
-      expect(find.text('2 / 3'), findsOneWidget);
+      expect(find.text('2 / 2'), findsOneWidget);
       expect(find.text('Daftar Hasil Tersimpan'), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('coach_mark_next_button')));
-      await tester.pumpAndSettle();
-      expect(find.text('3 / 3'), findsOneWidget);
-      expect(find.text('Ringkasan & Ekspor Data'), findsOneWidget);
       expect(find.text('SELESAI'), findsOneWidget);
+      expect(find.text('Ringkasan & Ekspor Data'), findsNothing);
 
       await tester.tap(find.byKey(const Key('coach_mark_next_button')));
       await tester.pumpAndSettle();
@@ -631,12 +639,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('1 / 3'), findsOneWidget);
+      expect(find.text('1 / 2'), findsOneWidget);
       expect(find.text('Filter Status Daging'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('coach_mark_next_button')));
       await tester.pumpAndSettle();
-      expect(find.text('2 / 3'), findsOneWidget);
+      expect(find.text('2 / 2'), findsOneWidget);
       expect(find.text('Pilih & Hapus Riwayat'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('coach_mark_skip_button')));

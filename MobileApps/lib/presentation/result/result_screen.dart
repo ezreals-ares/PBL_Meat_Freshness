@@ -42,19 +42,6 @@ class ResultScreen extends StatelessWidget {
             CurvedAppBar(
               title: 'HASIL PINDAI',
               onBack: () => Navigator.pop(context),
-              trailing: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: AppColors.accent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.restaurant_menu_rounded,
-                  color: AppColors.onAccent,
-                  size: 20,
-                ),
-              ),
             ),
             Expanded(
               child: SingleChildScrollView(

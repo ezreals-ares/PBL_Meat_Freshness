@@ -2,16 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
-import '../../domain/repositories/server_health_repository.dart';
+
 import '../providers/ftue_provider.dart';
 import '../theme/theme.dart';
 import '../widgets/curved_app_bar.dart';
 import 'widgets/settings_cards.dart';
 
-/// Layar Pengaturan — status server, izin perangkat, dan panduan.
+/// Layar Pengaturan — izin perangkat, panduan, dan tentang aplikasi.
 class SettingsScreen extends StatefulWidget {
   final Future<({bool cameraGranted, bool galleryGranted})> Function()?
-      loadPermissions;
+  loadPermissions;
   final Future<bool> Function()? onRequestCameraPermission;
   final Future<bool> Function()? onRequestGalleryPermission;
   final Future<bool> Function()? onOpenSystemSettings;
@@ -30,10 +30,6 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen>
     with WidgetsBindingObserver {
-  ServerCheckStatus _serverStatus = ServerCheckStatus.idle;
-  int? _latencyMs;
-  String? _serverError;
-
   bool _cameraGranted = false;
   bool _galleryGranted = false;
   bool _fallbackFtueEnabled = true;
@@ -70,7 +66,7 @@ class _SettingsScreenState extends State<SettingsScreen>
   }
 
   Future<({bool cameraGranted, bool galleryGranted})>
-      _defaultLoadPermissions() async {
+  _defaultLoadPermissions() async {
     try {
       final cameraStatus = await Permission.camera.status;
       final photosStatus = await Permission.photos.status;
@@ -136,41 +132,6 @@ class _SettingsScreenState extends State<SettingsScreen>
     } catch (_) {}
   }
 
-  Future<void> _checkServerConnection() async {
-    final healthRepo =
-        Provider.of<ServerHealthRepository?>(context, listen: false);
-    if (healthRepo == null) {
-      setState(() {
-        _serverStatus = ServerCheckStatus.error;
-        _latencyMs = null;
-        _serverError = 'Layanan pemeriksaan server tidak tersedia.';
-      });
-      return;
-    }
-
-    setState(() {
-      _serverStatus = ServerCheckStatus.checking;
-      _serverError = null;
-    });
-
-    final outcome = await healthRepo.checkHealth();
-    if (!mounted) return;
-
-    if (outcome.failure != null) {
-      setState(() {
-        _serverStatus = ServerCheckStatus.error;
-        _latencyMs = null;
-        _serverError = outcome.failure!.message;
-      });
-    } else {
-      setState(() {
-        _serverStatus = ServerCheckStatus.connected;
-        _latencyMs = outcome.latencyMs;
-        _serverError = null;
-      });
-    }
-  }
-
   Future<void> _handleToggleFtue(bool value, FtueProvider? ftueProvider) async {
     if (ftueProvider != null) {
       await ftueProvider.setFtueEnabled(value);
@@ -230,18 +191,6 @@ class _SettingsScreenState extends State<SettingsScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SettingsSectionHeader(
-                      title: 'Status Server AI',
-                      badgeText: 'KONEKSI',
-                    ),
-                    const SizedBox(height: 10),
-                    ServerStatusCard(
-                      status: _serverStatus,
-                      latencyMs: _latencyMs,
-                      errorMessage: _serverError,
-                      onCheck: _checkServerConnection,
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
                     const SettingsSectionHeader(
                       title: 'Izin Perangkat',
                       badgeText: 'AKSES',

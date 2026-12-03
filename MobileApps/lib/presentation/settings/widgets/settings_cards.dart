@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants.dart';
 import '../../theme/theme.dart';
 import '../../widgets/pressable_scale.dart';
 import '../../widgets/safety_notice_card.dart';
-
-/// Status pengecekan koneksi server FastAPI pada halaman Pengaturan.
-enum ServerCheckStatus { idle, checking, connected, error }
 
 /// Header seksi pada halaman Pengaturan dengan judul dan badge kategori.
 class SettingsSectionHeader extends StatelessWidget {
@@ -47,161 +45,6 @@ class SettingsSectionHeader extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Kartu status & cek koneksi server inferensi FastAPI (`/health`).
-class ServerStatusCard extends StatelessWidget {
-  final ServerCheckStatus status;
-  final int? latencyMs;
-  final String? errorMessage;
-  final VoidCallback onCheck;
-
-  const ServerStatusCard({
-    super.key,
-    required this.status,
-    this.latencyMs,
-    this.errorMessage,
-    required this.onCheck,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final (badgeBg, badgeFg, badgeText, statusDesc, icon) = switch (status) {
-      ServerCheckStatus.checking => (
-          AppColors.accentSoft,
-          AppColors.amberInk,
-          'MEMERIKSA...',
-          'Menghubungi layanan inferensi FastAPI...',
-          Icons.sync_rounded,
-        ),
-      ServerCheckStatus.connected => (
-          AppColors.statusFreshSoft,
-          AppColors.statusFreshInk,
-          'TERHUBUNG (${latencyMs ?? 0} MS)',
-          'Server AI siap menerima permintaan klasifikasi.',
-          Icons.cloud_done_rounded,
-        ),
-      ServerCheckStatus.error => (
-          AppColors.statusSpoiledSoft,
-          AppColors.statusSpoiledInk,
-          'TIDAK TERJANGKAU',
-          errorMessage ?? 'Server belum merespons. Periksa koneksi Anda.',
-          Icons.cloud_off_rounded,
-        ),
-      ServerCheckStatus.idle => (
-          AppColors.surfaceContainer,
-          AppColors.textSecondary,
-          'BELUM DICEK',
-          'Tes koneksi ke endpoint /health untuk memastikan server aktif.',
-          Icons.dns_rounded,
-        ),
-    };
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.bgSurface,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: AppColors.borderSubtle, width: 1),
-        boxShadow: [AppShadows.softCard()],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                child: Icon(icon, color: badgeFg, size: 22),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: badgeBg,
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                      ),
-                      child: Text(
-                        badgeText,
-                        style: AppTextStyles.labelSm.copyWith(
-                          color: badgeFg,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      statusDesc,
-                      style: AppTextStyles.bodySm.copyWith(
-                        color: AppColors.textSecondary,
-                        fontSize: 12.5,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          PressableScale(
-            onTap: status == ServerCheckStatus.checking ? () {} : onCheck,
-            child: Container(
-              height: 44,
-              decoration: BoxDecoration(
-                color: AppColors.primarySoft,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(
-                  color: AppColors.primary.withValues(alpha: 0.2),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (status == ServerCheckStatus.checking)
-                    const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.primary,
-                      ),
-                    )
-                  else
-                    const Icon(
-                      Icons.wifi_tethering_rounded,
-                      size: 18,
-                      color: AppColors.primary,
-                    ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'CEK KONEKSI SERVER',
-                    style: AppTextStyles.labelMd.copyWith(
-                      color: AppColors.primaryDark,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -429,8 +272,9 @@ class FtueSettingsCard extends StatelessWidget {
                 child: Icon(
                   Icons.tips_and_updates_rounded,
                   size: 20,
-                  color:
-                      isEnabled ? AppColors.amberInk : AppColors.textSecondary,
+                  color: isEnabled
+                      ? AppColors.amberInk
+                      : AppColors.textSecondary,
                 ),
               ),
               const SizedBox(width: 12),

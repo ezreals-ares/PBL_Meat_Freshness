@@ -73,6 +73,8 @@ void main() {
     expect(find.text('HALF-FRESH'), findsOneWidget);
     expect(find.text('99% KEPERCAYAAN'), findsOneWidget);
     expect(find.text('SVM'), findsOneWidget);
+    expect(find.text('EKSPOR'), findsNothing);
+    expect(find.text('Fitur ekspor segera hadir'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
