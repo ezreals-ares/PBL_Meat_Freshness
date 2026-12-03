@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
 import '../capture/scan_flow_helper.dart';
+import '../providers/server_health_provider.dart';
 import '../settings/settings_screen.dart';
 import '../theme/theme.dart';
 import '../widgets/safety_notice_card.dart';
@@ -26,47 +29,56 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final serverHealth = Provider.of<ServerHealthProvider?>(context);
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: AppColors.bgCanvas,
         body: SafeArea(
           bottom: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 32),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildGreetingAppBar(context),
-                Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: AppSpacing.margin),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: AppSpacing.md),
-                      HomeHeroCard(
-                        startCheckKey: startCheckKey,
-                        onStartCheck: () => onNavigateToTab?.call(1),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      _buildSectionHeader(title: 'Aksi Cepat'),
-                      const SizedBox(height: 12),
-                      _buildQuickActions(context),
-                      const SizedBox(height: AppSpacing.lg),
-                      _buildSectionHeader(title: 'Panduan & Keamanan'),
-                      const SizedBox(height: 12),
-                      const StorageRecommendationCard(),
-                      const SizedBox(height: 12),
-                      const SafetyNoticeCard(
-                        title: 'Catatan Keamanan Pangan',
-                        message:
-                            'Aplikasi ini membantu, namun tidak menggantikan INSPEKSI KEAMANAN PANGAN resmi. Selalu cek bau, tekstur, dan suhu penyimpanan.',
-                      ),
-                    ],
+          child: RefreshIndicator(
+            onRefresh: () async {
+              await serverHealth?.checkHealth();
+            },
+            color: AppColors.primary,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildGreetingAppBar(context, serverHealth),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.margin,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: AppSpacing.md),
+                        HomeHeroCard(
+                          startCheckKey: startCheckKey,
+                          onStartCheck: () => onNavigateToTab?.call(1),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        _buildSectionHeader(title: 'Aksi Cepat'),
+                        const SizedBox(height: 12),
+                        _buildQuickActions(context),
+                        const SizedBox(height: AppSpacing.lg),
+                        _buildSectionHeader(title: 'Panduan & Keamanan'),
+                        const SizedBox(height: 12),
+                        const StorageRecommendationCard(),
+                        const SizedBox(height: 12),
+                        const SafetyNoticeCard(
+                          title: 'Catatan Keamanan Pangan',
+                          message: 'Aplikasi ini membantu, namun tidak menggantikan INSPEKSI KEAMANAN PANGAN resmi. Selalu cek bau, tekstur, dan suhu penyimpanan.',
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -74,7 +86,10 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildGreetingAppBar(BuildContext context) {
+  Widget _buildGreetingAppBar(
+    BuildContext context,
+    ServerHealthProvider? serverHealth,
+  ) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.margin,
@@ -85,6 +100,7 @@ class HomeScreen extends StatelessWidget {
       child: Row(
         children: [
           Container(
+            key: const Key('home_app_icon'),
             width: 46,
             height: 46,
             decoration: BoxDecoration(
@@ -92,10 +108,22 @@ class HomeScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadius.md),
               boxShadow: [AppShadows.glow(AppColors.accent, alpha: 0.30)],
             ),
-            child: const Icon(
-              Icons.restaurant_menu_rounded,
-              color: AppColors.onAccent,
-              size: 24,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: Image.asset(
+                'assets/images/icon_app.png',
+                width: 46,
+                height: 46,
+                fit: BoxFit.cover,
+                cacheWidth: 184,
+                cacheHeight: 184,
+                gaplessPlayback: true,
+                errorBuilder: (context, error, stackTrace) => const Icon(
+                  Icons.restaurant_menu_rounded,
+                  color: AppColors.onAccent,
+                  size: 24,
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -103,12 +131,22 @@ class HomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Selamat Datang',
-                  style: AppTextStyles.labelMd.copyWith(
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Selamat Datang',
+                        style: AppTextStyles.labelMd.copyWith(
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _buildServerStatusBadge(serverHealth),
+                  ],
                 ),
                 const SizedBox(height: 1),
                 Text(
@@ -118,6 +156,8 @@ class HomeScreen extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.2,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
@@ -135,6 +175,78 @@ class HomeScreen extends StatelessWidget {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  /// Pil status server ringkas di header Beranda.
+  ///
+  /// `ServerHealthProvider` bersifat opsional agar HomeScreen tetap dapat
+  /// dirender pada widget test terisolasi tanpa provider.
+  Widget _buildServerStatusBadge(ServerHealthProvider? serverHealth) {
+    final isOnline = serverHealth?.isOnline ?? false;
+    final isChecking = serverHealth?.isChecking ?? false;
+
+    final (backgroundColor, dotColor, textColor, label) = isOnline
+        ? (
+            AppColors.statusFreshSoft,
+            AppColors.statusFresh,
+            AppColors.statusFreshInk,
+            'ONLINE',
+          )
+        : isChecking
+        ? (
+            AppColors.accentSoft,
+            AppColors.amberInk,
+            AppColors.amberInk,
+            'CEK...',
+          )
+        : (
+            AppColors.statusSpoiledSoft,
+            AppColors.statusSpoiled,
+            AppColors.statusSpoiledInk,
+            'OFFLINE',
+          );
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: serverHealth == null
+          ? null
+          : () {
+              serverHealth.checkHealth();
+            },
+      child: Container(
+        key: const Key('home_server_status_badge'),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(AppRadius.full),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(
+                color: dotColor,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.labelSm.copyWith(
+                color: textColor,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -164,8 +276,9 @@ class HomeScreen extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content:
-                Text('Tidak dapat mengakses galeri. Periksa izin aplikasi.'),
+            content: Text(
+              'Tidak dapat mengakses galeri. Periksa izin aplikasi.',
+            ),
           ),
         );
       }

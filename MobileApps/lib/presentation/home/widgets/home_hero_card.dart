@@ -44,6 +44,7 @@ class HomeHeroCard extends StatelessWidget {
                     'assets/images/hero_fresh_meat.jpg',
                     fit: BoxFit.cover,
                     cacheWidth: 1080,
+                    gaplessPlayback: true,
                     errorBuilder: (context, error, stackTrace) => Container(
                       decoration: const BoxDecoration(
                         gradient: LinearGradient(

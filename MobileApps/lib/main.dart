@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
 import 'app.dart';
 import 'data/api/dio_client.dart';
 import 'data/api/meat_prediction_remote_datasource.dart';
@@ -17,6 +18,7 @@ import 'domain/usecases/analyze_meat_usecase.dart';
 import 'presentation/providers/ftue_provider.dart';
 import 'presentation/providers/history_provider.dart';
 import 'presentation/providers/scan_provider.dart';
+import 'presentation/providers/server_health_provider.dart';
 
 /// Entry point aplikasi.
 ///
@@ -25,9 +27,7 @@ import 'presentation/providers/scan_provider.dart';
 /// menerima abstraksi yang disuntikkan dari file ini.
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-  ]);
+  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -70,19 +70,19 @@ void main() {
         Provider<ServerHealthRepository>.value(value: serverHealthRepository),
         Provider<LlmAdviceRepository>.value(value: llmAdviceRepository),
         ChangeNotifierProvider(
-          create: (_) => ScanProvider(
-            analyzeMeatUseCase: analyzeMeatUseCase,
-          ),
+          create: (_) =>
+              ServerHealthProvider(repository: serverHealthRepository)
+                ..checkHealth(),
         ),
         ChangeNotifierProvider(
-          create: (_) => HistoryProvider(
-            repository: classificationRepository,
-          ),
+          create: (_) => ScanProvider(analyzeMeatUseCase: analyzeMeatUseCase),
         ),
         ChangeNotifierProvider(
-          create: (_) => FtueProvider(
-            repository: ftuePreferencesRepository,
-          )..load(),
+          create: (_) => HistoryProvider(repository: classificationRepository),
+        ),
+        ChangeNotifierProvider(
+          create: (_) =>
+              FtueProvider(repository: ftuePreferencesRepository)..load(),
         ),
       ],
       child: const MeatFreshApp(),

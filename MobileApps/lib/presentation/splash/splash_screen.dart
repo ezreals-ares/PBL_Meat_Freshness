@@ -25,6 +25,12 @@ class _SplashScreenState extends State<SplashScreen>
   Timer? _holdTimer;
   bool _navigated = false;
   bool _reducedMotion = false;
+  bool _didPrecache = false;
+
+  /// Aset Beranda yang dipanaskan ke [ImageCache] selama splash berjalan agar
+  /// foto hero & ikon aplikasi tampil tanpa jeda saat [ShellScreen] dibuka.
+  static const String _heroAsset = 'assets/images/hero_fresh_meat.jpg';
+  static const String _appIconAsset = 'assets/images/icon_app.png';
 
   @override
   void initState() {
@@ -38,6 +44,50 @@ class _SplashScreenState extends State<SplashScreen>
         }
       });
     _prepare();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didPrecache) return;
+    _didPrecache = true;
+    // Dijadwalkan setelah frame pertama agar `context` valid untuk
+    // `precacheImage`, dan berjalan paralel dengan animasi splash.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _precacheHomeImages();
+    });
+  }
+
+  /// Panaskan foto hero (1080px) & ikon aplikasi (184x184) di latar belakang.
+  ///
+  /// Kunci [ResizeImage] di sini sengaja dibuat identik dengan `cacheWidth` /
+  /// `cacheHeight` di `HomeScreen` dan `HomeHeroCard` supaya gambar memakai
+  /// entri cache yang sama (tanpa decode ulang). Kegagalan apa pun diabaikan
+  /// agar splash tetap dapat bernavigasi normal.
+  void _precacheHomeImages() {
+    _precache(
+      ResizeImage.resizeIfNeeded(1080, null, const AssetImage(_heroAsset)),
+      _heroAsset,
+    );
+    _precache(
+      ResizeImage.resizeIfNeeded(184, 184, const AssetImage(_appIconAsset)),
+      _appIconAsset,
+    );
+  }
+
+  void _precache(ImageProvider provider, String label) {
+    unawaited(
+      precacheImage(
+        provider,
+        context,
+        onError: (error, stackTrace) {
+          debugPrint('Splash: gagal precache $label: $error');
+        },
+      ).catchError((Object error) {
+        debugPrint('Splash: gagal precache $label: $error');
+      }),
+    );
   }
 
   @override
