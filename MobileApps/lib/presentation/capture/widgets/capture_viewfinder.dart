@@ -22,6 +22,12 @@ class CaptureViewfinder extends StatefulWidget {
   final VoidCallback? onRetry;
   final VoidCallback? onFallbackTap;
 
+  /// Saat `true`, status `initializing` tanpa frame beku tidak menampilkan
+  /// spinner/teks "Menyalakan kamera..." melainkan latar viewfinder gelap yang
+  /// bersih. Dipakai untuk auto-resume kamera secara diam-diam (mis. kembali
+  /// dari rute non-kamera) agar transisi tidak berkedip.
+  final bool suppressInitializingIndicator;
+
   const CaptureViewfinder({
     super.key,
     required this.status,
@@ -37,6 +43,7 @@ class CaptureViewfinder extends StatefulWidget {
     this.onOpenSettings,
     this.onRetry,
     this.onFallbackTap,
+    this.suppressInitializingIndicator = false,
   });
 
   @override
@@ -120,6 +127,9 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
         widget.previewWidget != null) {
       return _buildLiveCameraView();
     }
+    if (widget.status == CaptureCameraStatus.idle) {
+      return _buildStandbyView();
+    }
     if (widget.status == CaptureCameraStatus.permissionDenied ||
         widget.status == CaptureCameraStatus.permissionPermanentlyDenied) {
       return _buildPermissionView(
@@ -130,6 +140,9 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
     if (widget.status == CaptureCameraStatus.unavailable ||
         widget.status == CaptureCameraStatus.error) {
       return _buildUnavailableView();
+    }
+    if (widget.suppressInitializingIndicator) {
+      return _buildSilentInitializingView();
     }
     return _buildInitializingView();
   }
@@ -321,6 +334,80 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
           errorBuilder: (context, error, stackTrace) =>
               CustomPaint(painter: ScannerBackdropPainter()),
         ),
+        ..._buildCornerBrackets(),
+      ],
+    );
+  }
+
+  /// Tampilan standby saat kamera belum dinyalakan secara manual.
+  Widget _buildStandbyView() {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        CustomPaint(painter: ScannerBackdropPainter()),
+        ..._buildCornerBrackets(),
+        Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 62,
+                  height: 62,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.14),
+                    border: Border.all(
+                      color: AppColors.accent.withValues(alpha: 0.75),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.photo_camera_rounded,
+                    size: 28,
+                    color: AppColors.accent,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Kamera Belum Aktif',
+                  style: AppTextStyles.headlineSm.copyWith(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Ketuk tombol MULAI KAMERA di bawah untuk menyalakan kamera dan mulai memindai daging.',
+                  style: AppTextStyles.bodySm.copyWith(
+                    color: Colors.white.withValues(alpha: 0.88),
+                    fontSize: 12.5,
+                    height: 1.35,
+                  ),
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Latar viewfinder gelap bersih tanpa teks/spinner, dipakai saat kamera
+  /// dinyalakan ulang secara diam-diam agar tidak ada kedipan indikator.
+  Widget _buildSilentInitializingView() {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        CustomPaint(painter: ScannerBackdropPainter()),
         ..._buildCornerBrackets(),
       ],
     );
