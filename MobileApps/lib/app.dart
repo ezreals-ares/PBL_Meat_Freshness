@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'presentation/theme/theme.dart';
-import 'presentation/shell_screen.dart';
+import 'presentation/splash/splash_screen.dart';
 
 /// Observer rute global agar layar utama di bawah navigator tahu saat tertutup halaman lain.
 final RouteObserver<ModalRoute<void>> appRouteObserver =
@@ -16,7 +16,7 @@ class MeatFreshApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       navigatorObservers: [appRouteObserver],
-      home: const ShellScreen(),
+      home: const SplashScreen(),
     );
   }
 }
