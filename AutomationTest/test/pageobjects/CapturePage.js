@@ -2,32 +2,35 @@ const BasePage = require('./BasePage');
 
 class CapturePage extends BasePage {
   get headerSubtitle() {
-    return this.byDescContains('ANALISIS VISUAL');
+    return this.byDescContains(
+      'Arahkan kamera ke permukaan daging dengan pencahayaan merata.'
+    );
   }
 
   get headerTitle() {
-    return this.byDescContains('AMBIL ATAU PILIH');
+    return this.byDescContains('AMBIL ATAU PILIH FOTO');
   }
 
-  get targetBadge() {
-    return this.byDescContains('TARGET: DAGING');
+  get cameraStandbyText() {
+    return this.byDescContains('Kamera Belum Aktif');
   }
 
-  get cameraCard() {
-    return this.byDescContains('AMBIL FOTO');
+  get startCameraButton() {
+    return this.byDescContains('MULAI KAMERA');
   }
 
   get galleryCard() {
-    return this.byDescContains('UNGGAH FOTO');
+    return this.byDescContains('Unggah foto dari galeri');
   }
 
   async waitForScreenLoaded() {
     await this.waitForVisible(this.headerSubtitle);
     await this.waitForVisible(this.headerTitle);
+    await this.dismissFtueIfPresent();
   }
 
-  async tapCameraCard() {
-    await this.waitAndClick(this.cameraCard);
+  async tapStartCamera() {
+    await this.waitAndClick(this.startCameraButton);
   }
 
   async tapGalleryCard() {

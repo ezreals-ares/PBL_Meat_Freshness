@@ -5,41 +5,17 @@ class PreviewPage extends BasePage {
     return this.byDescContains('PRATINJAU FOTO');
   }
 
-  get modelSelectorLabel() {
-    return this.byDescContains('PILIH MODEL AI');
-  }
-
-  get netv2ModelCard() {
-    return this.byDescContains('MOBILENET V2');
-  }
-
-  get svmModelCard() {
-    return this.byDescContains('SVM');
-  }
-
   get chooseAnotherPhotoButton() {
     return this.byDescContains('PILIH FOTO LAIN');
   }
 
-  get analyzeNetV2Button() {
-    return this.byDescContains('ANALISIS (NETV2)');
-  }
-
-  get analyzeSvmButton() {
-    return this.byDescContains('ANALISIS (SVM)');
+  get analyzeButton() {
+    return this.byDescContains('ANALISIS DAGING');
   }
 
   async waitForScreenLoaded() {
     await this.waitForVisible(this.appBarTitle);
-    await this.waitForVisible(this.modelSelectorLabel);
-  }
-
-  async selectNetV2() {
-    await this.waitAndClick(this.netv2ModelCard);
-  }
-
-  async selectSvm() {
-    await this.waitAndClick(this.svmModelCard);
+    await this.waitForVisible(this.analyzeButton);
   }
 }
 

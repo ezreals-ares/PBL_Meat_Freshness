@@ -15,7 +15,7 @@ AutomationTest/
     │   ├── BasePage.js             # Helper selector Android content-desc & Bottom Nav
     │   ├── HomePage.js             # Halaman Beranda (HomeScreen)
     │   ├── CapturePage.js          # Halaman Pindai (CaptureScreen)
-    │   ├── PreviewPage.js          # Halaman Pratinjau & Pemilih Model (PreviewScreen)
+    │   ├── PreviewPage.js          # Halaman Pratinjau Foto (PreviewScreen)
     │   └── HistoryPage.js          # Halaman Riwayat & Filter (HistoryScreen)
     └── specs/                      # Skenario uji E2E
         ├── home.e2e.js
@@ -36,7 +36,7 @@ cd ..\MobileApps
 flutter build apk --debug --dart-define-from-file=env.json
 ```
 
-Path APK bawaan yang digunakan `wdio.conf.js` adalah `../MobileApps/build/app/outputs/flutter-apk/app-debug.apk` (package `com.meatfresh.ai`, activity `com.example.flutter_application_1.MainActivity`).
+Path APK bawaan yang digunakan `wdio.conf.js` adalah `../MobileApps/build/app/outputs/flutter-apk/app-debug.apk` (package `com.meatfresh.ai`, activity `com.meatfresh.ai.MainActivity`).
 
 ## Cara Menjalankan Pengujian
 

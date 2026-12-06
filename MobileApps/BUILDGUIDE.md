@@ -100,11 +100,44 @@ flutter build apk --release --dart-define-from-file=env.json
 Lokasi hasil build:
 `MobileApps/build/app/outputs/flutter-apk/app-release.apk`
 
-> **Catatan Rilis:** Konfigurasi `release` pada [android/app/build.gradle.kts](android/app/build.gradle.kts) saat ini masih memakai `debug` signing key. Sebelum unggah ke Google Play Store, siapkan *release keystore* resmi dan bangun **Android App Bundle (`.aab`)**:
->
-> ```powershell
-> flutter build appbundle --release --dart-define-from-file=env.json
-> ```
+> **Catatan Rilis:** Konfigurasi `release` pada [android/app/build.gradle.kts](android/app/build.gradle.kts) membaca *release keystore* dari `android/key.properties` (lihat bagian **4.d**). Bila berkas tersebut belum ada, build release otomatis memakai `debug` signing key agar `flutter run --release` / CI tetap berjalan — tetapi APK/AAB seperti itu **tidak boleh** diunggah ke Google Play Store.
+
+### d. Release Keystore & `android/key.properties`
+
+Untuk distribusi resmi (Play Store / APK rilis bertanda tangan resmi), sediakan keystore rilis **di luar Git**:
+
+1. Buat keystore (sekali saja per proyek, simpan berkas & password di tempat aman):
+   ```powershell
+   keytool -genkeypair -v `
+     -keystore android\app\meatfresh-release.jks `
+     -alias meatfresh `
+     -keyalg RSA -keysize 2048 -validity 10000
+   ```
+   > `keytool` tersedia di Android Studio (`...\Android\jdk\...\bin\keytool.exe`) atau JDK yang terpasang.
+
+2. Salin template konfigurasi lalu isi nilainya:
+   ```powershell
+   Copy-Item android\key.properties.example android\key.properties
+   ```
+   ```properties
+   storeFile=meatfresh-release.jks
+   storePassword=password-keystore-anda
+   keyAlias=meatfresh
+   keyPassword=password-key-anda
+   ```
+   `storeFile` boleh berupa path relatif terhadap folder `android/app/` atau path absolut.
+
+3. Build ulang:
+   ```powershell
+   flutter build appbundle --release --dart-define-from-file=env.json
+   ```
+
+4. Verifikasi tanda tangan APK/AAB yang dihasilkan:
+   ```powershell
+   keytool -printcert -jarfile build\app\outputs\flutter-apk\app-release.apk
+   ```
+
+**Aturan keamanan:** `android/key.properties`, `*.jks`, dan `*.keystore` sudah dikecualikan di [.gitignore](.gitignore) dan [android/.gitignore](android/.gitignore). Jangan pernah meng-commit keystore maupun password asli ke repositori.
 
 ### c. Instalasi APK ke Perangkat Android via ADB
 
@@ -169,6 +202,7 @@ flutter test
 |---|---|---|
 | `ArgumentError: API_BASE_URL belum dikonfigurasi` | Menjalankan `flutter run`/`build` tanpa `--dart-define-from-file=env.json` atau `--dart-define=API_BASE_URL=...` | Buat `MobileApps/env.json` lalu sertakan `--dart-define-from-file=env.json`. |
 | `ArgumentError: Base URL API tidak valid` | `API_BASE_URL` tidak diawali `http://` atau `https://`, atau host kosong | Periksa penulisan URL (mis. `https://api.example.com`, tanpa spasi). |
+| Layar **"Aplikasi Belum Siap Dijalankan"** muncul saat aplikasi dibuka | `DioClient.create()` gagal di `main.dart` karena `API_BASE_URL` kosong/tidak valid; aplikasi menampilkan layar error konfigurasi (bukan crash) | Build/run ulang dengan `--dart-define-from-file=env.json` atau `--dart-define=API_BASE_URL=https://...`. |
 | `HTTP 401 — Autentikasi API gagal` | `API_KEY` di `env.json` kosong atau tidak cocok dengan `API_KEY` di server FastAPI | Samakan `API_KEY` di `MobileApps/env.json` dan `FastAPI/.env`, lalu build ulang APK (karena `--dart-define` dikompilasi ke dalam aplikasi). |
 | `HTTP 429 — Terlalu banyak permintaan` | Melebihi batas `RATE_LIMIT_REQUESTS` dalam satu `RATE_LIMIT_WINDOW_SECONDS` | Tunggu sesuai durasi pada pesan error (`Retry-After`) atau sesuaikan kuota di `FastAPI/.env`. |
 | `Tidak dapat terhubung ke server` | Server Instabox/Docker belum menyala, URL berubah, atau perangkat tidak punya akses internet | Cek endpoint `/health` di browser/`curl`, perbarui `API_BASE_URL` di `env.json`, lalu build ulang. |

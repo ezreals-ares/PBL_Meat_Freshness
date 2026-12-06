@@ -1,13 +1,16 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../../domain/models/prediction_model_type.dart';
+
+import '../l10n/app_strings.dart';
 import '../providers/scan_provider.dart';
-import '../theme/result_ui_ext.dart';
 import '../theme/theme.dart';
 import '../widgets/curved_app_bar.dart';
+import '../widgets/loading_overlay.dart';
 import '../widgets/pressable_scale.dart';
+import 'widgets/meat_type_selector.dart';
 
 class PreviewScreen extends StatelessWidget {
   final String imagePath;
@@ -22,145 +25,142 @@ class PreviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scanProvider = context.watch<ScanProvider>();
+    final isBusy = scanProvider.isBusy;
+    final isCheckingConnection = scanProvider.isCheckingConnection;
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        backgroundColor: AppColors.bgCanvas,
-        body: Column(
-          children: [
-            _buildTopBar(context),
-            // Ruang gambar yang bersih & luas
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.margin,
-                  AppSpacing.md,
-                  AppSpacing.margin,
-                  AppSpacing.md,
-                ),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.bgSurface,
-                    borderRadius: BorderRadius.circular(AppRadius.xl),
-                    boxShadow: [AppShadows.softCard()],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.xl),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Image.file(
-                          File(imagePath),
-                          fit: BoxFit.cover,
-                          width: double.infinity,
-                          cacheWidth: 1080,
-                          errorBuilder: (ctx, err, st) => Container(
-                            color: AppColors.surfaceContainer,
-                            child: const Center(
+    return PopScope(
+      canPop: !isBusy,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && isBusy) {
+          scanProvider.cancelAnalysis();
+          AppLoadingOverlay.hide();
+        }
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          backgroundColor: colors.bgCanvas,
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              // Batasi tinggi panel kontrol agar pratinjau foto tetap terlihat
+              // dan panel tetap bisa di-scroll saat keyboard terbuka
+              // (mis. ketika kolom nama daging `Custom` difokuskan).
+              final maxControlSheetHeight = constraints.maxHeight * 0.66;
+
+              return Column(
+                children: [
+                  _buildTopBar(context),
+                  // Ruang gambar yang bersih & luas
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.margin,
+                        AppSpacing.md,
+                        AppSpacing.margin,
+                        AppSpacing.md,
+                      ),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: colors.bgSurface,
+                          borderRadius: BorderRadius.circular(AppRadius.xl),
+                          boxShadow: [AppShadows.softCard(color: colors.shadowBase)],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(AppRadius.xl),
+                          child: Image.file(
+                            File(imagePath),
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            height: double.infinity,
+                            cacheWidth: 1080,
+                            errorBuilder: (ctx, err, st) => Container(
+                              color: colors.surfaceContainer,
                               child: Icon(
                                 Icons.broken_image_rounded,
                                 size: 56,
-                                color: AppColors.textTertiary,
+                                color: colors.textTertiary,
                               ),
                             ),
                           ),
                         ),
-                        // Frosted bottom photo guidance pill
-                        Positioned(
-                          left: 12,
-                          right: 12,
-                          bottom: 12,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color:
-                                  AppColors.textPrimary.withValues(alpha: 0.72),
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.auto_awesome_rounded,
-                                  size: 16,
-                                  color: AppColors.accent,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Pastikan daging terlihat jelas dan pencahayaan cukup.',
-                                    style: AppTextStyles.bodySm.copyWith(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ),
-            // Floating bottom control sheet (Terinspirasi Screen 3 Design Guide)
-            Container(
-              decoration: BoxDecoration(
-                color: AppColors.bgSurface,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(AppRadius.xl),
-                ),
-                border: const Border(
-                  top: BorderSide(color: AppColors.borderSubtle, width: 1),
-                ),
-                boxShadow: [AppShadows.navBar()],
-              ),
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.margin,
-                    18,
-                    AppSpacing.margin,
-                    16,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildModelSelector(scanProvider),
-                      const SizedBox(height: 16),
-                      _GoldenPrimaryButton(
-                        text:
-                            'ANALISIS (${scanProvider.selectedModel.shortName})',
-                        icon: Icons.science_rounded,
-                        onPressed: onAnalyze,
+                  // Floating bottom control sheet (Terinspirasi Screen 3 Design Guide)
+                  Container(
+                    decoration: BoxDecoration(
+                      color: colors.bgSurface,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(AppRadius.xl),
                       ),
-                      const SizedBox(height: 10),
-                      _SecondaryGhostButton(
-                        text: 'PILIH FOTO LAIN',
-                        icon: Icons.photo_library_outlined,
-                        onPressed: () => Navigator.of(context).pop(),
+                      border: Border(
+                        top: BorderSide(
+                          color: colors.borderSubtle,
+                          width: 1,
+                        ),
                       ),
-                    ],
+                      boxShadow: [AppShadows.navBar()],
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: maxControlSheetHeight,
+                        ),
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.margin,
+                            18,
+                            AppSpacing.margin,
+                            16,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              MeatTypeSelector(
+                                selectedMeatType: scanProvider.selectedMeatType,
+                                enabled: !isBusy,
+                                onChanged: scanProvider.selectMeatType,
+                              ),
+                              const SizedBox(height: 12),
+                              _GoldenPrimaryButton(
+                                text: isCheckingConnection
+                                    ? s.checkingConnection
+                                    : s.analyzeMeat,
+                                icon: Icons.science_rounded,
+                                isLoading: isCheckingConnection,
+                                onPressed: isBusy ? null : onAnalyze,
+                              ),
+                              const SizedBox(height: 10),
+                              _SecondaryGhostButton(
+                                text: s.chooseOtherPhoto,
+                                icon: Icons.photo_library_outlined,
+                                onPressed: isBusy
+                                    ? null
+                                    : () => Navigator.of(context).pop(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ),
-          ],
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
   }
 
   Widget _buildTopBar(BuildContext context) {
+    final s = AppStrings.of(context);
     return CurvedAppBar(
-      title: 'PRATINJAU FOTO',
+      title: s.previewTitle,
       onBack: () => Navigator.of(context).pop(),
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -169,134 +169,11 @@ class PreviewScreen extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.full),
         ),
         child: Text(
-          'SIAP PINDAI',
+          s.readyToScan,
           style: AppTextStyles.labelSm.copyWith(
             color: Colors.white,
             fontSize: 10,
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildModelSelector(ScanProvider scanProvider) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'PILIH MODEL AI',
-          style: AppTextStyles.labelSm.copyWith(
-            color: AppColors.textSecondary,
-            letterSpacing: 1.1,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: PredictionModelType.values.map((model) {
-            final isSelected = scanProvider.selectedModel == model;
-            final isLast = model == PredictionModelType.values.last;
-            return Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(right: isLast ? 0 : 10),
-                child: _ModelOptionCard(
-                  title: model.displayName,
-                  subtitle: model.description,
-                  icon: model == PredictionModelType.netv2
-                      ? Icons.hub_rounded
-                      : Icons.tune_rounded,
-                  isSelected: isSelected,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    scanProvider.selectModel(model);
-                  },
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-}
-
-class _ModelOptionCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _ModelOptionCard({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primarySoft : AppColors.bgCanvas,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.borderSubtle,
-            width: isSelected ? 2.0 : 1.0,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : AppColors.bgSurface,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                icon,
-                size: 18,
-                color: isSelected ? Colors.white : AppColors.tertiaryDark,
-              ),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: AppTextStyles.labelMd.copyWith(
-                      color: isSelected
-                          ? AppColors.primaryDark
-                          : AppColors.textPrimary,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    subtitle,
-                    style: AppTextStyles.labelSm.copyWith(
-                      color: AppColors.textSecondary,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -306,44 +183,54 @@ class _ModelOptionCard extends StatelessWidget {
 class _GoldenPrimaryButton extends StatelessWidget {
   final String text;
   final IconData icon;
-  final VoidCallback onPressed;
+  final bool isLoading;
+  final VoidCallback? onPressed;
 
   const _GoldenPrimaryButton({
     required this.text,
     required this.icon,
+    this.isLoading = false,
     required this.onPressed,
   });
 
   @override
   Widget build(BuildContext context) {
-    return PressableScale(
-      pressedScale: 0.98,
-      mediumHaptic: true,
-      onTap: onPressed,
-      child: Container(
-        height: 54,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: AppColors.accent,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          boxShadow: [AppShadows.glow(AppColors.accent, alpha: 0.35)],
-        ),
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 20, color: AppColors.onAccent),
-                const SizedBox(width: 8),
-                Text(
-                  text,
-                  style: AppTextStyles.labelLg.copyWith(
+    final handler = onPressed;
+    final button = Container(
+      height: 54,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: AppColors.accent,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        boxShadow: [AppShadows.glow(AppColors.accent, alpha: 0.35)],
+      ),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (isLoading)
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
                     color: AppColors.onAccent,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.5,
                   ),
+                )
+              else
+                Icon(icon, size: 20, color: AppColors.onAccent),
+              const SizedBox(width: 8),
+              Text(
+                text,
+                style: AppTextStyles.labelLg.copyWith(
+                  color: AppColors.onAccent,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.5,
                 ),
+              ),
+              if (!isLoading) ...[
                 const SizedBox(width: 6),
                 const Icon(
                   Icons.arrow_forward_rounded,
@@ -351,10 +238,21 @@ class _GoldenPrimaryButton extends StatelessWidget {
                   color: AppColors.onAccent,
                 ),
               ],
-            ),
+            ],
           ),
         ),
       ),
+    );
+
+    if (handler == null) {
+      return Opacity(opacity: isLoading ? 0.85 : 0.65, child: button);
+    }
+
+    return PressableScale(
+      pressedScale: 0.98,
+      mediumHaptic: true,
+      onTap: handler,
+      child: button,
     );
   }
 }
@@ -362,7 +260,7 @@ class _GoldenPrimaryButton extends StatelessWidget {
 class _SecondaryGhostButton extends StatelessWidget {
   final String text;
   final IconData icon;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   const _SecondaryGhostButton({
     required this.text,
@@ -372,22 +270,23 @@ class _SecondaryGhostButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     return SizedBox(
       height: 48,
       child: OutlinedButton.icon(
         onPressed: onPressed,
-        icon: Icon(icon, size: 19, color: AppColors.textPrimary),
+        icon: Icon(icon, size: 19, color: colors.textPrimary),
         label: Text(
           text,
           style: AppTextStyles.labelMd.copyWith(
-            color: AppColors.textPrimary,
+            color: colors.textPrimary,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.4,
           ),
         ),
         style: OutlinedButton.styleFrom(
-          backgroundColor: AppColors.bgCanvas,
-          side: const BorderSide(color: AppColors.borderDefault, width: 1.2),
+          backgroundColor: colors.bgCanvas,
+          side: BorderSide(color: colors.borderDefault, width: 1.2),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.md),
           ),

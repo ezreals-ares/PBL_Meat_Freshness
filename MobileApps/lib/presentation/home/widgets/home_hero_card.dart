@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
+import '../../l10n/app_strings.dart';
 import '../../theme/theme.dart';
 import '../../widgets/pressable_scale.dart';
 
 /// Hero banner Beranda dengan foto daging segar penuh dan gradasi merah daging.
 class HomeHeroCard extends StatelessWidget {
   final VoidCallback onStartCheck;
+  final GlobalKey? startCheckKey;
 
-  const HomeHeroCard({super.key, required this.onStartCheck});
+  const HomeHeroCard({
+    super.key,
+    required this.onStartCheck,
+    this.startCheckKey,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
@@ -39,6 +46,7 @@ class HomeHeroCard extends StatelessWidget {
                     'assets/images/hero_fresh_meat.jpg',
                     fit: BoxFit.cover,
                     cacheWidth: 1080,
+                    gaplessPlayback: true,
                     errorBuilder: (context, error, stackTrace) => Container(
                       decoration: const BoxDecoration(
                         gradient: LinearGradient(
@@ -69,46 +77,6 @@ class HomeHeroCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Positioned(
-                    top: 14,
-                    left: 16,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.42),
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.22),
-                          width: 1,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              color: AppColors.accent,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'AI VISION READY',
-                            style: AppTextStyles.labelSm.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.7,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -128,7 +96,7 @@ class HomeHeroCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'CEK KESEGARAN\nDAGING KAMU',
+                    s.heroTitle,
                     style: AppTextStyles.headlineLgMobile.copyWith(
                       color: AppColors.onPrimary,
                       fontSize: 22,
@@ -137,13 +105,18 @@ class HomeHeroCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Analisis visual kesegaran daging secara instan langsung dari kamera.',
+                    s.heroSubtitle,
                     style: AppTextStyles.bodySm.copyWith(
                       color: AppColors.onPrimary.withValues(alpha: 0.88),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  _MeatRedStartCta(onTap: onStartCheck),
+                  _MeatRedStartCta(
+                    ctaKey: startCheckKey,
+                    onTap: onStartCheck,
+                    title: s.heroCta,
+                    subtitle: s.heroScanCamera,
+                  ),
                 ],
               ),
             ),
@@ -156,8 +129,16 @@ class HomeHeroCard extends StatelessWidget {
 
 class _MeatRedStartCta extends StatelessWidget {
   final VoidCallback onTap;
+  final GlobalKey? ctaKey;
+  final String title;
+  final String subtitle;
 
-  const _MeatRedStartCta({required this.onTap});
+  const _MeatRedStartCta({
+    required this.onTap,
+    this.ctaKey,
+    required this.title,
+    required this.subtitle,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -165,6 +146,7 @@ class _MeatRedStartCta extends StatelessWidget {
       pressedScale: 0.98,
       onTap: onTap,
       child: Container(
+        key: ctaKey,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
@@ -202,7 +184,7 @@ class _MeatRedStartCta extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'MULAI CEK',
+                    title,
                     style: AppTextStyles.labelLg.copyWith(
                       color: Colors.white,
                       fontSize: 15,
@@ -212,7 +194,7 @@ class _MeatRedStartCta extends StatelessWidget {
                   ),
                   const SizedBox(height: 1),
                   Text(
-                    'PINDAI DENGAN KAMERA',
+                    subtitle,
                     style: AppTextStyles.labelSm.copyWith(
                       color: Colors.white.withValues(alpha: 0.80),
                       fontSize: 10.5,

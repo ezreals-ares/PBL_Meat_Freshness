@@ -1,13 +1,16 @@
 import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meatfresh_ai/core/cancellation.dart';
 import 'package:meatfresh_ai/core/failures.dart';
 import 'package:meatfresh_ai/data/api/api_endpoints.dart';
 import 'package:meatfresh_ai/data/api/dio_client.dart';
 import 'package:meatfresh_ai/data/api/meat_prediction_remote_datasource.dart';
+import 'package:meatfresh_ai/data/repositories/remote_llm_advice_repository.dart';
 import 'package:meatfresh_ai/data/repositories/remote_meat_classifier_repository.dart';
 import 'package:meatfresh_ai/data/repositories/remote_server_health_repository.dart';
 import 'package:meatfresh_ai/domain/models/prediction_model_type.dart';
@@ -29,6 +32,29 @@ class _FakeHttpClientAdapter implements HttpClientAdapter {
     }
     lastOptions = options;
     return onFetch(options);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+class _CancellableHttpClientAdapter implements HttpClientAdapter {
+  final Completer<ResponseBody> response = Completer<ResponseBody>();
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) {
+    final cancellation = cancelFuture?.then<ResponseBody>(
+      (_) => throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.cancel,
+      ),
+    );
+    if (cancellation == null) return response.future;
+    return Future.any([response.future, cancellation]);
   }
 
   @override
@@ -61,130 +87,112 @@ void main() {
     }
   });
 
-  test('RemoteMeatClassifierRepository memanggil /predict/netv2 via Dio', () async {
-    final adapter = _FakeHttpClientAdapter(
-      (_) => _jsonResponse({
-        'model': 'netv2',
-        'label': 'fresh',
-        'confidence': 0.95,
-        'probabilities': {
-          'fresh': 0.95,
-          'half-fresh': 0.03,
-          'spoiled': 0.02,
-        },
-      }, 200),
-    );
-    final dio = DioClient.create(baseUrl: 'https://example.test')
-      ..httpClientAdapter = adapter;
+  test(
+    'RemoteMeatClassifierRepository memanggil /predict/svm via Dio',
+    () async {
+      final adapter = _FakeHttpClientAdapter(
+        (_) => _jsonResponse({
+          'model': 'svm',
+          'label': 'half-fresh',
+          'confidence': 0.81,
+          'probabilities': {'fresh': 0.10, 'half-fresh': 0.81, 'spoiled': 0.09},
+          'segmentation_fallback': true,
+        }, 200),
+      );
+      final dio = DioClient.create(baseUrl: 'https://example.test')
+        ..httpClientAdapter = adapter;
 
-    final repo = RemoteMeatClassifierRepository(
-      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio),
-    );
+      final repo = RemoteMeatClassifierRepository(
+        remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio),
+      );
 
-    final outcome = await repo.classify(
-      imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
-    );
+      final outcome = await repo.classify(
+        imagePath: tempImage.path,
+        modelType: PredictionModelType.svm,
+        meatType: '  Sapi  ',
+      );
 
-    expect(outcome.failure, isNull);
-    expect(adapter.lastOptions?.path, '/predict/netv2');
-    expect(adapter.lastOptions?.method, 'POST');
-    expect(adapter.lastOptions?.data, isA<FormData>());
-    expect(outcome.output?.modelType, PredictionModelType.netv2);
-    expect(outcome.output?.label, 'fresh');
-    expect(outcome.output?.confidence, 0.95);
-  });
+      expect(outcome.failure, isNull);
+      expect(adapter.lastOptions?.path, '/predict/svm');
+      expect(adapter.lastOptions?.method, 'POST');
+      final requestForm = adapter.lastOptions?.data as FormData;
+      expect(
+        requestForm.fields.any(
+          (field) => field.key == 'meat_type' && field.value == 'Sapi',
+        ),
+        isTrue,
+      );
+      expect(outcome.output?.modelType, PredictionModelType.svm);
+      expect(outcome.output?.label, 'half_fresh');
+      expect(outcome.output?.segmentationFallback, isTrue);
+    },
+  );
 
-  test('RemoteMeatClassifierRepository memanggil /predict/svm via Dio', () async {
-    final adapter = _FakeHttpClientAdapter(
-      (_) => _jsonResponse({
-        'model': 'svm',
-        'label': 'half-fresh',
-        'confidence': 0.81,
-        'probabilities': {
-          'fresh': 0.10,
-          'half-fresh': 0.81,
-          'spoiled': 0.09,
-        },
-        'segmentation_fallback': true,
-      }, 200),
-    );
-    final dio = DioClient.create(baseUrl: 'https://example.test')
-      ..httpClientAdapter = adapter;
+  test(
+    'RemoteMeatClassifierRepository mengembalikan ServerFailure saat HTTP 413',
+    () async {
+      final adapter = _FakeHttpClientAdapter(
+        (_) => _jsonResponse({'detail': 'File terlalu besar (maks 10MB)'}, 413),
+      );
+      final dio = DioClient.create(baseUrl: 'https://example.test')
+        ..httpClientAdapter = adapter;
 
-    final repo = RemoteMeatClassifierRepository(
-      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio),
-    );
+      final repo = RemoteMeatClassifierRepository(
+        remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio),
+      );
 
-    final outcome = await repo.classify(
-      imagePath: tempImage.path,
-      modelType: PredictionModelType.svm,
-    );
+      final outcome = await repo.classify(
+        imagePath: tempImage.path,
+        modelType: PredictionModelType.svm,
+      );
 
-    expect(outcome.failure, isNull);
-    expect(adapter.lastOptions?.path, '/predict/svm');
-    expect(outcome.output?.modelType, PredictionModelType.svm);
-    expect(outcome.output?.label, 'half_fresh');
-    expect(outcome.output?.segmentationFallback, isTrue);
-  });
+      expect(outcome.output, isNull);
+      expect(
+        outcome.failure,
+        isA<ServerFailure>()
+            .having((f) => f.statusCode, 'statusCode', 413)
+            .having(
+              (f) => f.message,
+              'message',
+              'File terlalu besar (maks 10MB)',
+            ),
+      );
+    },
+  );
 
-  test('RemoteMeatClassifierRepository mengembalikan ServerFailure saat HTTP 413',
-      () async {
-    final adapter = _FakeHttpClientAdapter(
-      (_) => _jsonResponse({'detail': 'File terlalu besar (maks 10MB)'}, 413),
-    );
-    final dio = DioClient.create(baseUrl: 'https://example.test')
-      ..httpClientAdapter = adapter;
+  test(
+    'DioClient.create menormalisasi trailing slash dan menyisipkan X-API-Key',
+    () async {
+      final adapter = _FakeHttpClientAdapter(
+        (_) => _jsonResponse({
+          'model': 'svm',
+          'label': 'fresh',
+          'confidence': 0.9,
+          'probabilities': {'fresh': 0.9, 'half-fresh': 0.08, 'spoiled': 0.02},
+        }, 200),
+      );
+      final dio = DioClient.create(
+        baseUrl: '  https://api.example.test///  ',
+        apiKey: '  rahasia-123  ',
+      )..httpClientAdapter = adapter;
 
-    final repo = RemoteMeatClassifierRepository(
-      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio),
-    );
+      expect(dio.options.baseUrl, 'https://api.example.test');
+      expect(dio.options.headers[ApiEndpoints.apiKeyHeader], 'rahasia-123');
 
-    final outcome = await repo.classify(
-      imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
-    );
+      final repo = RemoteMeatClassifierRepository(
+        remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio),
+      );
+      await repo.classify(
+        imagePath: tempImage.path,
+        modelType: PredictionModelType.svm,
+      );
 
-    expect(outcome.output, isNull);
-    expect(
-      outcome.failure,
-      isA<ServerFailure>()
-          .having((f) => f.statusCode, 'statusCode', 413)
-          .having((f) => f.message, 'message', 'File terlalu besar (maks 10MB)'),
-    );
-  });
-
-  test('DioClient.create menormalisasi trailing slash dan menyisipkan X-API-Key',
-      () async {
-    final adapter = _FakeHttpClientAdapter(
-      (_) => _jsonResponse({
-        'model': 'svm',
-        'label': 'fresh',
-        'confidence': 0.9,
-        'probabilities': {'fresh': 0.9, 'half-fresh': 0.08, 'spoiled': 0.02},
-      }, 200),
-    );
-    final dio = DioClient.create(
-      baseUrl: '  https://api.example.test///  ',
-      apiKey: '  rahasia-123  ',
-    )..httpClientAdapter = adapter;
-
-    expect(dio.options.baseUrl, 'https://api.example.test');
-    expect(dio.options.headers[ApiEndpoints.apiKeyHeader], 'rahasia-123');
-
-    final repo = RemoteMeatClassifierRepository(
-      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio),
-    );
-    await repo.classify(
-      imagePath: tempImage.path,
-      modelType: PredictionModelType.svm,
-    );
-
-    expect(
-      adapter.lastOptions?.headers[ApiEndpoints.apiKeyHeader],
-      'rahasia-123',
-    );
-  });
+      expect(
+        adapter.lastOptions?.headers[ApiEndpoints.apiKeyHeader],
+        'rahasia-123',
+      );
+    },
+  );
 
   test('DioClient.create tidak menyisipkan X-API-Key saat apiKey kosong', () {
     final dio = DioClient.create(
@@ -196,7 +204,13 @@ void main() {
   });
 
   test('DioClient.create melempar ArgumentError saat baseUrl tidak valid', () {
-    for (final invalidUrl in const ['', '   ', '/', 'api.example.com', 'ftp://example.com']) {
+    for (final invalidUrl in const [
+      '',
+      '   ',
+      '/',
+      'api.example.com',
+      'ftp://example.com',
+    ]) {
       expect(
         () => DioClient.create(baseUrl: invalidUrl),
         throwsArgumentError,
@@ -205,8 +219,7 @@ void main() {
     }
   });
 
-  test('Mode ketat: ApiEndpoints.baseUrl kosong tanpa dart-define dan DioClient.create() melempar ArgumentError',
-      () {
+  test('Mode ketat: ApiEndpoints.baseUrl kosong tanpa dart-define dan DioClient.create() melempar ArgumentError', () {
     expect(ApiEndpoints.baseUrl, isEmpty);
     expect(
       () => DioClient.create(),
@@ -220,8 +233,7 @@ void main() {
     );
   });
 
-  test('RemoteMeatClassifierRepository memetakan HTTP 401 dan 403 ke ServerFailure',
-      () async {
+  test('RemoteMeatClassifierRepository memetakan HTTP 401 dan 403 ke ServerFailure', () async {
     final adapter401 = _FakeHttpClientAdapter(
       (_) => ResponseBody.fromString('Unauthorized', 401),
     );
@@ -258,7 +270,7 @@ void main() {
 
     final outcome403 = await repo403.classify(
       imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
     expect(outcome403.output, isNull);
     expect(
@@ -273,8 +285,7 @@ void main() {
     );
   });
 
-  test('RemoteMeatClassifierRepository memetakan HTTP 429 + Retry-After ke ServerFailure',
-      () async {
+  test('RemoteMeatClassifierRepository memetakan HTTP 429 + Retry-After ke ServerFailure', () async {
     final adapter = _FakeHttpClientAdapter(
       (_) => ResponseBody.fromString(
         'Too Many Requests',
@@ -308,8 +319,7 @@ void main() {
     );
   });
 
-  test('RemoteMeatClassifierRepository memetakan respons HTTP 200 non-daging ke PredictionOutput',
-      () async {
+  test('RemoteMeatClassifierRepository memetakan respons HTTP 200 non-daging ke PredictionOutput', () async {
     final adapter = _FakeHttpClientAdapter(
       (_) => _jsonResponse({
         'model': 'svm',
@@ -358,8 +368,7 @@ void main() {
     );
   });
 
-  test('RemoteMeatClassifierRepository gagal cepat (LocalFailure) pada file hilang, 0-byte, atau >10MB tanpa memanggil network',
-      () async {
+  test('RemoteMeatClassifierRepository gagal cepat (LocalFailure) pada file hilang, 0-byte, atau >10MB tanpa memanggil network', () async {
     var networkCalled = false;
     final adapter = _FakeHttpClientAdapter((_) {
       networkCalled = true;
@@ -374,7 +383,7 @@ void main() {
     // 1. File hilang
     final missingOutcome = await repo.classify(
       imagePath: '${tempDir.path}/tidak_ada.jpg',
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
     expect(missingOutcome.failure, isA<LocalFailure>());
     expect(missingOutcome.failure?.message, 'File gambar tidak ditemukan.');
@@ -384,7 +393,7 @@ void main() {
     await emptyFile.writeAsBytes(const []);
     final emptyOutcome = await repo.classify(
       imagePath: emptyFile.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
     expect(emptyOutcome.failure, isA<LocalFailure>());
     expect(emptyOutcome.failure?.message, 'File gambar kosong atau rusak.');
@@ -406,8 +415,7 @@ void main() {
     expect(networkCalled, isFalse);
   });
 
-  test('RemoteMeatClassifierRepository memetakan connectionTimeout & SocketException ke NetworkFailure',
-      () async {
+  test('RemoteMeatClassifierRepository memetakan connectionTimeout & SocketException ke NetworkFailure', () async {
     final timeoutAdapter = _FakeHttpClientAdapter((options) {
       throw DioException(
         requestOptions: options,
@@ -422,7 +430,7 @@ void main() {
 
     final timeoutOutcome = await timeoutRepo.classify(
       imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
     expect(timeoutOutcome.failure, isA<NetworkFailure>());
 
@@ -446,8 +454,7 @@ void main() {
     expect(socketOutcome.failure, isA<NetworkFailure>());
   });
 
-  test('RemoteMeatClassifierRepository memetakan HTTP 500 dengan detail spasi kosong ke fallback ServerFailure',
-      () async {
+  test('RemoteMeatClassifierRepository memetakan HTTP 500 dengan detail spasi kosong ke fallback ServerFailure', () async {
     final adapter = _FakeHttpClientAdapter(
       (_) => _jsonResponse({'detail': '   '}, 500),
     );
@@ -459,7 +466,7 @@ void main() {
 
     final outcome = await repo.classify(
       imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
 
     expect(outcome.output, isNull);
@@ -475,8 +482,7 @@ void main() {
     );
   });
 
-  test('RemoteMeatClassifierRepository memetakan respons HTTP 200 tanpa label ke ServerFailure',
-      () async {
+  test('RemoteMeatClassifierRepository memetakan respons HTTP 200 tanpa label ke ServerFailure', () async {
     final adapter = _FakeHttpClientAdapter(
       (_) => _jsonResponse({'confidence': 0.8}, 200),
     );
@@ -488,15 +494,14 @@ void main() {
 
     final outcome = await repo.classify(
       imagePath: tempImage.path,
-      modelType: PredictionModelType.netv2,
+      modelType: PredictionModelType.svm,
     );
 
     expect(outcome.output, isNull);
     expect(outcome.failure, isA<ServerFailure>());
   });
 
-  test('RemoteServerHealthRepository mengembalikan latencyMs saat /health HTTP 200',
-      () async {
+  test('RemoteServerHealthRepository mengembalikan latencyMs saat /health HTTP 200', () async {
     final adapter = _FakeHttpClientAdapter(
       (_) => _jsonResponse({'status': 'ok'}, 200),
     );
@@ -514,8 +519,7 @@ void main() {
     expect(adapter.lastOptions?.method, 'GET');
   });
 
-  test('RemoteServerHealthRepository memetakan timeout ke NetworkFailure dan HTTP 503 ke ServerFailure',
-      () async {
+  test('RemoteServerHealthRepository memetakan timeout ke NetworkFailure dan HTTP 503 ke ServerFailure', () async {
     final timeoutAdapter = _FakeHttpClientAdapter((options) {
       throw DioException(
         requestOptions: options,
@@ -546,6 +550,221 @@ void main() {
     expect(
       errorOutcome.failure,
       isA<ServerFailure>().having((f) => f.statusCode, 'statusCode', 503),
+    );
+  });
+
+  test('RemoteLlmAdviceRepository memanggil POST /llm/advice dan mengembalikan LlmAdvice Gemini', () async {
+    final adapter = _FakeHttpClientAdapter(
+      (_) => _jsonResponse({
+        'status': 'success',
+        'label': 'fresh',
+        'model': 'gemini-2.5-flash',
+        'advice': 'Daging segar aman diolah atau disimpan di chiller 0-4°C.',
+        'safety_warning': null,
+      }, 200),
+    );
+    final dio = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = adapter;
+    final repo = RemoteLlmAdviceRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio),
+    );
+
+    final outcome = await repo.getAdvice(
+      label: 'fresh',
+      confidence: 0.94,
+      meatType: 'Daging Sapi',
+      question: 'Tahan berapa lama di kulkas?',
+    );
+
+    expect(outcome.failure, isNull);
+    expect(adapter.lastOptions?.path, '/llm/advice');
+    expect(adapter.lastOptions?.method, 'POST');
+    expect(adapter.lastOptions?.receiveTimeout, const Duration(seconds: 45));
+    expect(adapter.lastOptions?.data, {
+      'label': 'fresh',
+      'confidence': 0.94,
+      'meat_type': 'Daging Sapi',
+      'question': 'Tahan berapa lama di kulkas?',
+    });
+    expect(outcome.advice?.model, 'gemini-2.5-flash');
+    expect(
+      outcome.advice?.advice,
+      'Daging segar aman diolah atau disimpan di chiller 0-4°C.',
+    );
+    expect(outcome.advice?.safetyWarning, isNull);
+  });
+
+  test('CancellationSignal membatalkan request /llm/advice menjadi CancelledFailure', () async {
+    final adapter = _CancellableHttpClientAdapter();
+    final dio = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = adapter;
+    final repo = RemoteLlmAdviceRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio),
+    );
+    final cancellation = CancellationSignal();
+
+    final advice = repo.getAdvice(
+      label: 'fresh',
+      confidence: 0.9,
+      cancellation: cancellation,
+    );
+    await Future<void>.delayed(Duration.zero);
+    cancellation.cancel();
+    final outcome = await advice;
+
+    expect(outcome.advice, isNull);
+    expect(outcome.failure, isA<CancelledFailure>());
+  });
+
+  test('RemoteLlmAdviceRepository memetakan HTTP 503/429 ke ServerFailure dan timeout ke NetworkFailure', () async {
+    final err503Adapter = _FakeHttpClientAdapter(
+      (_) => _jsonResponse({
+        'detail': 'Layanan AI LLM Gemini belum dikonfigurasi pada server.',
+      }, 503),
+    );
+    final dio503 = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = err503Adapter;
+    final repo503 = RemoteLlmAdviceRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio503),
+    );
+
+    final out503 = await repo503.getAdvice(label: 'fresh', confidence: 0.9);
+    expect(out503.advice, isNull);
+    expect(
+      out503.failure,
+      isA<ServerFailure>()
+          .having((f) => f.statusCode, 'statusCode', 503)
+          .having(
+            (f) => f.message,
+            'message',
+            'Layanan AI LLM Gemini belum dikonfigurasi pada server.',
+          ),
+    );
+
+    final err429Adapter = _FakeHttpClientAdapter(
+      (_) => _jsonResponse({
+        'detail': 'Batas penggunaan Gemini API tercapai (Rate Limit).',
+      }, 429),
+    );
+    final dio429 = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = err429Adapter;
+    final repo429 = RemoteLlmAdviceRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio429),
+    );
+
+    final out429 = await repo429.getAdvice(label: 'spoiled', confidence: 0.98);
+    expect(out429.advice, isNull);
+    expect(
+      out429.failure,
+      isA<ServerFailure>().having((f) => f.statusCode, 'statusCode', 429),
+    );
+
+    final timeoutAdapter = _FakeHttpClientAdapter((options) {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.receiveTimeout,
+      );
+    });
+    final dioTimeout = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = timeoutAdapter;
+    final repoTimeout = RemoteLlmAdviceRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dioTimeout),
+    );
+
+    final outTimeout = await repoTimeout.getAdvice(
+      label: 'fresh',
+      confidence: 0.9,
+    );
+    expect(outTimeout.advice, isNull);
+    expect(outTimeout.failure, isA<NetworkFailure>());
+  });
+
+  test('RemoteMeatClassifierRepository mengembalikan CancelledFailure saat request dibatalkan', () async {
+    final adapter = _FakeHttpClientAdapter((options) {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.cancel,
+      );
+    });
+    final dio = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = adapter;
+    final repo = RemoteMeatClassifierRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dio),
+    );
+    final signal = CancellationSignal();
+
+    final future = repo.classify(
+      imagePath: tempImage.path,
+      modelType: PredictionModelType.svm,
+      cancellation: signal,
+    );
+    signal.cancel();
+
+    final outcome = await future;
+    expect(outcome.output, isNull);
+    expect(outcome.failure, isA<CancelledFailure>());
+  });
+
+  test('MeatPredictionRemoteDataSource memetakan HandshakeException/HttpException ke NetworkFailure & pesan /health non-gambar', () async {
+    final tlsAdapter = _FakeHttpClientAdapter((options) {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.unknown,
+        error: const HandshakeException('TLS handshake failed'),
+      );
+    });
+    final dioTls = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = tlsAdapter;
+    final repoTls = RemoteMeatClassifierRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dioTls),
+    );
+
+    final tlsOutcome = await repoTls.classify(
+      imagePath: tempImage.path,
+      modelType: PredictionModelType.svm,
+    );
+    expect(tlsOutcome.output, isNull);
+    expect(tlsOutcome.failure, isA<NetworkFailure>());
+
+    final httpAdapter = _FakeHttpClientAdapter((options) {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.unknown,
+        error: const HttpException('Connection closed before full header'),
+      );
+    });
+    final dioHttp = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = httpAdapter;
+    final repoHttp = RemoteMeatClassifierRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dioHttp),
+    );
+
+    final httpOutcome = await repoHttp.classify(
+      imagePath: tempImage.path,
+      modelType: PredictionModelType.svm,
+    );
+    expect(httpOutcome.output, isNull);
+    expect(httpOutcome.failure, isA<NetworkFailure>());
+
+    final health400Adapter = _FakeHttpClientAdapter(
+      (_) => ResponseBody.fromString('Bad Request', 400),
+    );
+    final dioHealth = DioClient.create(baseUrl: 'https://example.test')
+      ..httpClientAdapter = health400Adapter;
+    final healthRepo = RemoteServerHealthRepository(
+      remoteDataSource: MeatPredictionRemoteDataSourceImpl(dio: dioHealth),
+    );
+
+    final healthOutcome = await healthRepo.checkHealth();
+    expect(healthOutcome.failure, isA<ServerFailure>());
+    expect(healthOutcome.failure?.message, 'Permintaan tidak valid.');
+    expect(
+      health400Adapter.lastOptions?.sendTimeout,
+      const Duration(seconds: 5),
+    );
+    expect(
+      health400Adapter.lastOptions?.receiveTimeout,
+      const Duration(seconds: 5),
     );
   });
 }

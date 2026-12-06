@@ -1,6 +1,7 @@
 import 'dart:developer' as developer;
 
 import '../errors/app_exceptions.dart';
+import '../../core/cancellation.dart';
 import '../../core/failures.dart';
 import '../../domain/models/prediction_model_type.dart';
 import '../../domain/models/prediction_output.dart';
@@ -9,21 +10,18 @@ import '../api/api_endpoints.dart';
 import '../api/meat_prediction_remote_datasource.dart';
 
 /// Implementasi [MeatClassifierRepository] yang terhubung ke FastAPI backend
-/// untuk endpoint `/predict/netv2` dan `/predict/svm`.
+/// untuk endpoint `/predict/svm`.
 ///
 /// Batas data → domain: semua exception dari datasource ditangkap di sini
 /// dan dikembalikan sebagai [Failure].
 class RemoteMeatClassifierRepository implements MeatClassifierRepository {
   final MeatPredictionRemoteDataSource _remoteDataSource;
 
-  RemoteMeatClassifierRepository({
-    required this._remoteDataSource,
-  });
+  RemoteMeatClassifierRepository({required this._remoteDataSource});
 
   /// Pemetaan model domain -> endpoint API secara exhaustive.
   static String _endpointFor(PredictionModelType modelType) {
     return switch (modelType) {
-      PredictionModelType.netv2 => ApiEndpoints.predictNetV2,
       PredictionModelType.svm => ApiEndpoints.predictSvm,
     };
   }
@@ -31,14 +29,23 @@ class RemoteMeatClassifierRepository implements MeatClassifierRepository {
   @override
   Future<({PredictionOutput? output, Failure? failure})> classify({
     required String imagePath,
-    required PredictionModelType modelType,
+    PredictionModelType modelType = PredictionModelType.svm,
+    String? meatType,
+    CancellationSignal? cancellation,
   }) async {
     try {
       final model = await _remoteDataSource.predict(
         endpointPath: _endpointFor(modelType),
         imagePath: imagePath,
+        meatType: meatType,
+        cancellation: cancellation,
       );
-      return (output: model.toEntity(), failure: null);
+      return (
+        output: model.toEntity(fallbackModelType: modelType),
+        failure: null,
+      );
+    } on RequestCancelledException {
+      return (output: null, failure: const CancelledFailure());
     } on NetworkException catch (e, stackTrace) {
       developer.log(
         'Kegagalan jaringan/HTTP saat klasifikasi',
@@ -75,7 +82,9 @@ class RemoteMeatClassifierRepository implements MeatClassifierRepository {
       );
       return (
         output: null,
-        failure: const ServerFailure('Terjadi kesalahan saat memproses prediksi.'),
+        failure: const ServerFailure(
+          'Terjadi kesalahan saat memproses prediksi.',
+        ),
       );
     }
   }

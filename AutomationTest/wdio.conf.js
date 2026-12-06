@@ -38,7 +38,7 @@ const androidCapabilities = {
   'appium:automationName': 'UiAutomator2',
   'appium:deviceName': process.env.DEVICE_NAME || 'Android Emulator',
   'appium:appPackage': 'com.meatfresh.ai',
-  'appium:appActivity': 'com.example.flutter_application_1.MainActivity',
+  'appium:appActivity': 'com.meatfresh.ai.MainActivity',
   'appium:autoGrantPermissions': true,
   'appium:noReset': false,
   'appium:newCommandTimeout': 120,

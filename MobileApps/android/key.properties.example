@@ -1,0 +1,21 @@
+# ─── Template konfigurasi signing rilis MeatFresh AI ────────────────────────
+# Salin berkas ini menjadi `android/key.properties` (satu folder dengan file ini),
+# lalu isi nilainya dengan kredensial keystore rilis milik tim.
+#
+#   Copy-Item android/key.properties.example android/key.properties
+#
+# PENTING:
+# - `android/key.properties`, `*.jks`, dan `*.keystore` WAJIB tetap di luar Git
+#   (sudah terdaftar di `.gitignore`). Jangan pernah commit keystore atau
+#   password asli ke repositori.
+# - `storeFile` boleh berupa path relatif terhadap folder `android/app/`
+#   (mis. `meatfresh-release.jks`) atau path absolut.
+# - Panduan membuat keystore rilis ada di `BUILDGUIDE.md` bagian "Build APK
+#   Release & Release Keystore".
+#
+# Contoh nilai (GANTI dengan milik tim Anda):
+
+storeFile=meatfresh-release.jks
+storePassword=GANTI_PASSWORD_KEYSTORE
+keyAlias=meatfresh
+keyPassword=GANTI_PASSWORD_KEY

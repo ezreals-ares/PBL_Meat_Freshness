@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import io
 import os
-import sys
-import types
 import unittest
 from unittest.mock import patch
 
@@ -14,31 +12,8 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from PIL import Image
 
+import main as api_main
 import security
-
-
-def _import_main_with_litert_fallback():
-    """Import `main`; sediakan stub `ai_edge_litert` jika DLL natif diblokir kebijakan OS."""
-    try:
-        import main as api_main
-        return api_main
-    except (ImportError, OSError):
-        litert_mod = types.ModuleType("ai_edge_litert")
-        interp_mod = types.ModuleType("ai_edge_litert.interpreter")
-
-        class _StubInterpreter:
-            def __init__(self, *args, **kwargs):
-                pass
-
-        interp_mod.Interpreter = _StubInterpreter
-        litert_mod.interpreter = interp_mod
-        sys.modules.setdefault("ai_edge_litert", litert_mod)
-        sys.modules.setdefault("ai_edge_litert.interpreter", interp_mod)
-        import main as api_main
-        return api_main
-
-
-api_main = _import_main_with_litert_fallback()
 
 
 def _make_dummy_png_bytes() -> bytes:
@@ -153,19 +128,12 @@ class MainAppRouteWiringTests(unittest.TestCase):
         security.rate_limiter.reset()
 
     def test_main_routes_protect_predict_endpoints_but_leave_health_open(self) -> None:
-        class _FakeNetV2:
-            def __init__(self, _path):
-                pass
-
-            def predict(self, _img):
-                return np.array([0.8, 0.15, 0.05], dtype=np.float32)
-
         class _FakeSVM:
             def __init__(self, _path):
                 pass
 
-            def predict(self, _img):
-                return np.array([0.1, 0.7, 0.2], dtype=np.float64), False
+            def predict_from_prepared(self, _img01, _mask):
+                return np.array([0.1, 0.7, 0.2], dtype=np.float64)
 
         env = {
             "API_KEY": "prod-secret-key",
@@ -178,23 +146,34 @@ class MainAppRouteWiringTests(unittest.TestCase):
 
         with (
             patch.dict(os.environ, env, clear=False),
-            patch.object(api_main, "NetV2Classifier", _FakeNetV2),
             patch.object(api_main, "SVMClassifier", _FakeSVM),
             TestClient(api_main.app) as client,
         ):
-            # Health dan root terbuka tanpa API key
+            # Health dan root terbuka tanpa API key, serta /predict/netv2 sudah dihapus
             self.assertEqual(client.get("/health").status_code, 200)
-            self.assertEqual(client.get("/").status_code, 200)
+            root_resp = client.get("/")
+            self.assertEqual(root_resp.status_code, 200)
+            self.assertEqual(
+                root_resp.json().get("endpoints"),
+                ["/predict/svm", "/llm/advice", "/health"],
+            )
+            self.assertEqual(
+                client.post(
+                    "/predict/netv2",
+                    files={"file": ("sample.png", img_bytes, "image/png")},
+                ).status_code,
+                404,
+            )
 
             # Predict ditolak tanpa API key, dan spam tanpa key ke-3 diblokir rate limiter (429)
             unauth_headers = {"X-Forwarded-For": "198.51.100.1"}
-            unauth_svm = client.post(
+            unauth_svm_1 = client.post(
                 "/predict/svm",
                 headers=unauth_headers,
                 files={"file": ("sample.png", img_bytes, "image/png")},
             )
-            unauth_netv2 = client.post(
-                "/predict/netv2",
+            unauth_svm_2 = client.post(
+                "/predict/svm",
                 headers=unauth_headers,
                 files={"file": ("sample.png", img_bytes, "image/png")},
             )
@@ -203,8 +182,8 @@ class MainAppRouteWiringTests(unittest.TestCase):
                 headers=unauth_headers,
                 files={"file": ("sample.png", img_bytes, "image/png")},
             )
-            self.assertEqual(unauth_svm.status_code, 401)
-            self.assertEqual(unauth_netv2.status_code, 401)
+            self.assertEqual(unauth_svm_1.status_code, 401)
+            self.assertEqual(unauth_svm_2.status_code, 401)
             self.assertEqual(unauth_limited.status_code, 429)
 
             # Request valid dari IP lain diterima sampai batas kuota (2), request ke-3 dibatasi (429)
@@ -218,7 +197,7 @@ class MainAppRouteWiringTests(unittest.TestCase):
                 files={"file": ("sample.png", img_bytes, "image/png")},
             )
             ok2 = client.post(
-                "/predict/netv2",
+                "/predict/svm",
                 headers=auth_headers,
                 files={"file": ("sample.png", img_bytes, "image/png")},
             )
@@ -231,7 +210,7 @@ class MainAppRouteWiringTests(unittest.TestCase):
             self.assertEqual(ok1.status_code, 200)
             self.assertEqual(ok1.json()["model"], "svm")
             self.assertEqual(ok2.status_code, 200)
-            self.assertEqual(ok2.json()["model"], "netv2")
+            self.assertEqual(ok2.json()["model"], "svm")
             self.assertEqual(limited.status_code, 429)
 
 

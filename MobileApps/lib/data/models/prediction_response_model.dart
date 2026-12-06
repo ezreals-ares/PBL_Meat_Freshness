@@ -5,9 +5,9 @@ import '../errors/app_exceptions.dart';
 import 'model_type_codec.dart';
 
 /// Data model untuk mem-parsing JSON response dari endpoint FastAPI
-/// (`/predict/netv2` dan `/predict/svm`).
+/// (`/predict/svm`).
 ///
-/// Semua detail format API (string 'netv2'/'svm', label 'half-fresh',
+/// Semua detail format API (string 'svm', label 'half-fresh',
 /// key 'segmentation_fallback') hanya dikenal di kelas ini.
 class PredictionResponseModel {
   final String model;
@@ -37,8 +37,28 @@ class PredictionResponseModel {
   }
 
   /// Pemetaan string `model` dari API ke enum domain.
-  static PredictionModelType parseModelType(String? value) {
-    return ModelTypeCodec.tryParse(value) ?? PredictionModelType.netv2;
+  static PredictionModelType parseModelType(
+    String? value, {
+    PredictionModelType? fallbackModelType,
+  }) {
+    return ModelTypeCodec.tryParse(value) ??
+        fallbackModelType ??
+        PredictionModelType.svm;
+  }
+
+  static double _parseConfidence(dynamic raw) {
+    final double? parsed;
+    if (raw is num) {
+      parsed = raw.toDouble();
+    } else if (raw is String) {
+      parsed = double.tryParse(raw.trim());
+    } else {
+      parsed = null;
+    }
+    if (parsed == null || !parsed.isFinite) {
+      return 0.0;
+    }
+    return parsed.clamp(0.0, 1.0).toDouble();
   }
 
   factory PredictionResponseModel.fromJson(Map<String, dynamic> json) {
@@ -57,16 +77,15 @@ class PredictionResponseModel {
       for (final entry in rawProbs.entries) {
         final key = entry.key;
         final value = entry.value;
-        if (key is String && value is num) {
-          normalizedProbs[normalizeLabel(key)] = value.toDouble();
+        if (key is String && value is num && value.isFinite) {
+          normalizedProbs[normalizeLabel(key)] =
+              value.toDouble().clamp(0.0, 1.0).toDouble();
         }
       }
     }
 
     final rawModel = json['model'];
-    final modelName = (rawModel is String && rawModel.trim().isNotEmpty)
-        ? rawModel.trim()
-        : 'netv2';
+    final modelName = rawModel is String ? rawModel.trim() : '';
     final rawReasonValue = json['reason'];
     final rawReason =
         rawReasonValue is String ? rawReasonValue.trim() : null;
@@ -78,23 +97,25 @@ class PredictionResponseModel {
     return PredictionResponseModel(
       model: modelName,
       label: normalizedLabel,
-      confidence: confidenceValue is num ? confidenceValue.toDouble() : 0.0,
+      confidence: _parseConfidence(confidenceValue),
       probabilities: normalizedProbs,
       segmentationFallback: fallbackValue is bool ? fallbackValue : false,
       isMeat: isMeatValue is bool
           ? isMeatValue
           : (normalizedLabel != AppConstants.nonMeatLabel),
       reason: (rawReason != null && rawReason.isNotEmpty) ? rawReason : null,
-      meatCoverage: coverageValue is num ? coverageValue.toDouble() : null,
+      meatCoverage: (coverageValue is num && coverageValue.isFinite)
+          ? coverageValue.toDouble()
+          : null,
     );
   }
 
   /// Konversi model data menjadi pure Dart domain entity [PredictionOutput].
-  PredictionOutput toEntity() {
+  PredictionOutput toEntity({PredictionModelType? fallbackModelType}) {
     return PredictionOutput(
       label: label,
       confidence: confidence,
-      modelType: parseModelType(model),
+      modelType: parseModelType(model, fallbackModelType: fallbackModelType),
       probabilities: Map<String, double>.unmodifiable(probabilities),
       segmentationFallback: segmentationFallback,
       isMeat: isMeat,

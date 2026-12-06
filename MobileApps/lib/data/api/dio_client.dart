@@ -31,10 +31,14 @@ class DioClient {
       if (trimmedKey.isNotEmpty) ApiEndpoints.apiKeyHeader: trimmedKey,
     };
 
+    final effectiveConnectTimeout = timeout < ApiEndpoints.connectTimeout
+        ? timeout
+        : ApiEndpoints.connectTimeout;
+
     return Dio(
       BaseOptions(
         baseUrl: normalizedBaseUrl,
-        connectTimeout: timeout,
+        connectTimeout: effectiveConnectTimeout,
         sendTimeout: timeout,
         receiveTimeout: timeout,
         headers: headers,

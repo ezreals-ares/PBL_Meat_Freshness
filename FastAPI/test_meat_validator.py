@@ -74,16 +74,8 @@ class PredictNonMeatEndpointTests(unittest.TestCase):
     def setUp(self) -> None:
         security.rate_limiter.reset()
 
-    def test_non_meat_blue_image_is_rejected_by_both_endpoints_without_running_inference(self) -> None:
-        called = {"netv2": 0, "svm": 0}
-
-        class _FakeNetV2:
-            def __init__(self, _path):
-                pass
-
-            def predict(self, _img):
-                called["netv2"] += 1
-                return np.array([0.9, 0.05, 0.05], dtype=np.float32)
+    def test_non_meat_blue_image_is_rejected_by_svm_without_running_inference(self) -> None:
+        called = {"svm": 0}
 
         class _FakeSVM:
             def __init__(self, _path):
@@ -103,25 +95,13 @@ class PredictNonMeatEndpointTests(unittest.TestCase):
 
         with (
             patch.dict(os.environ, env, clear=False),
-            patch.object(api_main, "NetV2Classifier", _FakeNetV2),
             patch.object(api_main, "SVMClassifier", _FakeSVM),
             TestClient(api_main.app) as client,
         ):
-            r_netv2 = client.post(
-                "/predict/netv2",
-                files={"file": ("sky.png", blue_bytes, "image/png")},
-            )
             r_svm = client.post(
                 "/predict/svm",
                 files={"file": ("sky.png", blue_bytes, "image/png")},
             )
-
-        self.assertEqual(r_netv2.status_code, 200)
-        body_netv2 = r_netv2.json()
-        self.assertFalse(body_netv2["is_meat"])
-        self.assertEqual(body_netv2["label"], "non_meat")
-        self.assertTrue(body_netv2["reason"])
-        self.assertEqual(called["netv2"], 0)
 
         self.assertEqual(r_svm.status_code, 200)
         body_svm = r_svm.json()
@@ -132,12 +112,12 @@ class PredictNonMeatEndpointTests(unittest.TestCase):
         self.assertEqual(called["svm"], 0)
 
     def test_low_confidence_red_image_is_rejected_as_non_meat_while_confident_passes(self) -> None:
-        class _LowConfNetV2:
+        class _LowConfSVM:
             def __init__(self, _path):
                 pass
 
-            def predict(self, _img):
-                return np.array([0.40, 0.35, 0.25], dtype=np.float32)
+            def predict_from_prepared(self, _img01, _mask):
+                return np.array([0.40, 0.35, 0.25], dtype=np.float64)
 
         class _HighConfSVM:
             def __init__(self, _path):
@@ -156,14 +136,19 @@ class PredictNonMeatEndpointTests(unittest.TestCase):
 
         with (
             patch.dict(os.environ, env, clear=False),
-            patch.object(api_main, "NetV2Classifier", _LowConfNetV2),
-            patch.object(api_main, "SVMClassifier", _HighConfSVM),
+            patch.object(api_main, "SVMClassifier", _LowConfSVM),
             TestClient(api_main.app) as client,
         ):
             r_low = client.post(
-                "/predict/netv2",
+                "/predict/svm",
                 files={"file": ("uncertain.png", red_bytes, "image/png")},
             )
+
+        with (
+            patch.dict(os.environ, env, clear=False),
+            patch.object(api_main, "SVMClassifier", _HighConfSVM),
+            TestClient(api_main.app) as client,
+        ):
             r_ok = client.post(
                 "/predict/svm",
                 files={"file": ("fresh.png", red_bytes, "image/png")},

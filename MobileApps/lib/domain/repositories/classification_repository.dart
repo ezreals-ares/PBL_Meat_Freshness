@@ -9,7 +9,8 @@ import '../models/classification_result.dart';
 abstract interface class ClassificationRepository {
   /// Simpan hasil klasifikasi. Berhasil → `result` berisi data dengan ID baru.
   Future<({ClassificationResult? result, Failure? failure})> save(
-      ClassificationResult result);
+    ClassificationResult result,
+  );
 
   /// Ambil semua riwayat, terbaru lebih dulu.
   Future<({List<ClassificationResult> results, Failure? failure})> getAll();

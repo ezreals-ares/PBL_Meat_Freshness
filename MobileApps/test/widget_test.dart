@@ -5,9 +5,11 @@ import 'package:meatfresh_ai/data/api/dio_client.dart';
 import 'package:meatfresh_ai/data/api/meat_prediction_remote_datasource.dart';
 import 'package:meatfresh_ai/data/db/classification_dao.dart';
 import 'package:meatfresh_ai/data/repositories/local_image_storage_repository.dart';
+import 'package:meatfresh_ai/data/repositories/remote_llm_advice_repository.dart';
 import 'package:meatfresh_ai/data/repositories/remote_meat_classifier_repository.dart';
 import 'package:meatfresh_ai/data/repositories/remote_server_health_repository.dart';
 import 'package:meatfresh_ai/data/repositories/sqlite_classification_repository.dart';
+import 'package:meatfresh_ai/domain/repositories/llm_advice_repository.dart';
 import 'package:meatfresh_ai/domain/repositories/server_health_repository.dart';
 import 'package:meatfresh_ai/domain/usecases/analyze_meat_usecase.dart';
 import 'package:meatfresh_ai/presentation/providers/history_provider.dart';
@@ -22,6 +24,9 @@ void main() {
       remoteDataSource: remoteDataSource,
     );
     final serverHealthRepository = RemoteServerHealthRepository(
+      remoteDataSource: remoteDataSource,
+    );
+    final llmAdviceRepository = RemoteLlmAdviceRepository(
       remoteDataSource: remoteDataSource,
     );
     const imageStorageRepository = LocalImageStorageRepository();
@@ -41,6 +46,7 @@ void main() {
       MultiProvider(
         providers: [
           Provider<ServerHealthRepository>.value(value: serverHealthRepository),
+          Provider<LlmAdviceRepository>.value(value: llmAdviceRepository),
           ChangeNotifierProvider(
             create: (_) => ScanProvider(analyzeMeatUseCase: analyzeMeatUseCase),
           ),

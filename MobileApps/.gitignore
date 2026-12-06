@@ -50,3 +50,8 @@ app.*.map.json
 # Local environment secrets for --dart-define-from-file
 env.json
 .env
+
+# Android release signing secrets (lihat android/key.properties.example)
+key.properties
+*.jks
+*.keystore

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/theme.dart';
 
 /// Kartu peringatan keamanan pangan dengan gaya hangat yang dipakai di Beranda dan Hasil.
@@ -18,10 +19,11 @@ class SafetyNoticeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.warningBg,
+        color: colors.warningBg,
         borderRadius: BorderRadius.circular(borderRadius),
         border: Border.all(
           color: AppColors.accent.withValues(alpha: 0.45),
@@ -51,19 +53,22 @@ class SafetyNoticeCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: (uppercaseTitle
-                          ? AppTextStyles.labelSm.copyWith(letterSpacing: 0.9)
-                          : AppTextStyles.labelMd)
-                      .copyWith(
-                    color: AppColors.amberInk,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style:
+                      (uppercaseTitle
+                              ? context.appText.labelSm.copyWith(
+                                  letterSpacing: 0.9,
+                                )
+                              : context.appText.labelMd)
+                          .copyWith(
+                            color: colors.amberInk,
+                            fontWeight: FontWeight.w800,
+                          ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   message,
-                  style: AppTextStyles.bodySm.copyWith(
-                    color: AppColors.amberInk,
+                  style: context.appText.bodySm.copyWith(
+                    color: colors.amberInk,
                     fontSize: 12.5,
                     height: 1.4,
                   ),
