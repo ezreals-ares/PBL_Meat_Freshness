@@ -17,9 +17,7 @@ import '../api/meat_prediction_remote_datasource.dart';
 class RemoteMeatClassifierRepository implements MeatClassifierRepository {
   final MeatPredictionRemoteDataSource _remoteDataSource;
 
-  RemoteMeatClassifierRepository({
-    required this._remoteDataSource,
-  });
+  RemoteMeatClassifierRepository({required this._remoteDataSource});
 
   /// Pemetaan model domain -> endpoint API secara exhaustive.
   static String _endpointFor(PredictionModelType modelType) {
@@ -32,15 +30,20 @@ class RemoteMeatClassifierRepository implements MeatClassifierRepository {
   Future<({PredictionOutput? output, Failure? failure})> classify({
     required String imagePath,
     PredictionModelType modelType = PredictionModelType.svm,
+    String? meatType,
     CancellationSignal? cancellation,
   }) async {
     try {
       final model = await _remoteDataSource.predict(
         endpointPath: _endpointFor(modelType),
         imagePath: imagePath,
+        meatType: meatType,
         cancellation: cancellation,
       );
-      return (output: model.toEntity(fallbackModelType: modelType), failure: null);
+      return (
+        output: model.toEntity(fallbackModelType: modelType),
+        failure: null,
+      );
     } on RequestCancelledException {
       return (output: null, failure: const CancelledFailure());
     } on NetworkException catch (e, stackTrace) {
@@ -79,7 +82,9 @@ class RemoteMeatClassifierRepository implements MeatClassifierRepository {
       );
       return (
         output: null,
-        failure: const ServerFailure('Terjadi kesalahan saat memproses prediksi.'),
+        failure: const ServerFailure(
+          'Terjadi kesalahan saat memproses prediksi.',
+        ),
       );
     }
   }

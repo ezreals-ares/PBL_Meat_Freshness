@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../l10n/app_strings.dart';
 import '../../theme/theme.dart';
 import '../../widgets/vector_illustrations.dart';
 import '../capture_camera_service.dart';
@@ -22,6 +23,12 @@ class CaptureViewfinder extends StatefulWidget {
   final VoidCallback? onRetry;
   final VoidCallback? onFallbackTap;
 
+  /// Saat `true`, status `initializing` tanpa frame beku tidak menampilkan
+  /// spinner/teks "Menyalakan kamera..." melainkan latar viewfinder gelap yang
+  /// bersih. Dipakai untuk auto-resume kamera secara diam-diam (mis. kembali
+  /// dari rute non-kamera) agar transisi tidak berkedip.
+  final bool suppressInitializingIndicator;
+
   const CaptureViewfinder({
     super.key,
     required this.status,
@@ -37,6 +44,7 @@ class CaptureViewfinder extends StatefulWidget {
     this.onOpenSettings,
     this.onRetry,
     this.onFallbackTap,
+    this.suppressInitializingIndicator = false,
   });
 
   @override
@@ -97,12 +105,13 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     return AspectRatio(
       aspectRatio: 1 / 1,
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.xl),
-          boxShadow: [AppShadows.softCard(color: AppColors.primaryDark)],
+          boxShadow: [AppShadows.softCard(color: colors.shadowBase)],
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -120,6 +129,9 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
         widget.previewWidget != null) {
       return _buildLiveCameraView();
     }
+    if (widget.status == CaptureCameraStatus.idle) {
+      return _buildStandbyView();
+    }
     if (widget.status == CaptureCameraStatus.permissionDenied ||
         widget.status == CaptureCameraStatus.permissionPermanentlyDenied) {
       return _buildPermissionView(
@@ -130,6 +142,9 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
     if (widget.status == CaptureCameraStatus.unavailable ||
         widget.status == CaptureCameraStatus.error) {
       return _buildUnavailableView();
+    }
+    if (widget.suppressInitializingIndicator) {
+      return _buildSilentInitializingView();
     }
     return _buildInitializingView();
   }
@@ -234,7 +249,7 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
               top: 54,
               right: 14,
               child: Tooltip(
-                message: 'Lampu kilat',
+                message: AppStrings.of(context).flashTooltip,
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
@@ -289,7 +304,7 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
                       borderRadius: BorderRadius.circular(AppRadius.full),
                     ),
                     child: Text(
-                      'Ketuk layar untuk fokus',
+                      AppStrings.of(context).tapToFocus,
                       style: AppTextStyles.labelSm.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w600,
@@ -326,6 +341,80 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
     );
   }
 
+  /// Tampilan standby saat kamera belum dinyalakan secara manual.
+  Widget _buildStandbyView() {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        CustomPaint(painter: ScannerBackdropPainter()),
+        ..._buildCornerBrackets(),
+        Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 62,
+                  height: 62,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.14),
+                    border: Border.all(
+                      color: AppColors.accent.withValues(alpha: 0.75),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.photo_camera_rounded,
+                    size: 28,
+                    color: AppColors.accent,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  AppStrings.of(context).cameraInactiveTitle,
+                  style: AppTextStyles.headlineSm.copyWith(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  AppStrings.of(context).cameraInactiveBody,
+                  style: AppTextStyles.bodySm.copyWith(
+                    color: Colors.white.withValues(alpha: 0.88),
+                    fontSize: 12.5,
+                    height: 1.35,
+                  ),
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Latar viewfinder gelap bersih tanpa teks/spinner, dipakai saat kamera
+  /// dinyalakan ulang secara diam-diam agar tidak ada kedipan indikator.
+  Widget _buildSilentInitializingView() {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        CustomPaint(painter: ScannerBackdropPainter()),
+        ..._buildCornerBrackets(),
+      ],
+    );
+  }
+
   Widget _buildInitializingView() {
     return Stack(
       fit: StackFit.expand,
@@ -357,7 +446,7 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Menyalakan kamera...',
+                AppStrings.of(context).cameraTurningOn,
                 style: AppTextStyles.labelMd.copyWith(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
@@ -371,7 +460,8 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
   }
 
   Widget _buildPermissionView({required bool permanentlyDenied}) {
-    final ctaLabel = permanentlyDenied ? 'BUKA PENGATURAN' : 'IZINKAN KAMERA';
+    final s = AppStrings.of(context);
+    final ctaLabel = permanentlyDenied ? s.openSettings : s.allowCamera;
     final onAction =
         permanentlyDenied ? widget.onOpenSettings : widget.onRequestPermission;
 
@@ -406,7 +496,7 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Akses Kamera Diperlukan',
+                  s.cameraAccessRequired,
                   style: AppTextStyles.headlineSm.copyWith(
                     color: Colors.white,
                     fontSize: 16,
@@ -417,8 +507,8 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
                 const SizedBox(height: 4),
                 Text(
                   permanentlyDenied
-                      ? 'Izin kamera ditolak. Aktifkan melalui pengaturan perangkat.'
-                      : 'Izinkan kamera agar pratinjau langsung aktif di kotak pindai.',
+                      ? s.cameraPermanentlyDeniedBody
+                      : s.cameraAllowBody,
                   style: AppTextStyles.bodySm.copyWith(
                     color: Colors.white.withValues(alpha: 0.88),
                     fontSize: 12.5,
@@ -507,7 +597,7 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  widget.statusMessage ?? 'Pratinjau kamera tidak tersedia',
+                  widget.statusMessage ?? AppStrings.of(context).cameraPreviewUnavailable,
                   style: AppTextStyles.bodySm.copyWith(
                     color: Colors.white.withValues(alpha: 0.92),
                     fontSize: 12.5,
@@ -537,7 +627,7 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
                         ),
                       ),
                       child: Text(
-                        'COBA LAGI',
+                        AppStrings.of(context).retryButton,
                         style: AppTextStyles.labelSm.copyWith(
                           color: Colors.white,
                           fontWeight: FontWeight.w800,
@@ -565,7 +655,7 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
                   borderRadius: BorderRadius.circular(AppRadius.full),
                 ),
                 child: Text(
-                  'Ketuk Ambil Foto untuk membuka kamera',
+                  AppStrings.of(context).tapTakePhotoToOpenCamera,
                   style: AppTextStyles.labelSm.copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w600,
@@ -664,22 +754,23 @@ class CaptureTipsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Wrap(
+    final s = AppStrings.of(context);
+    return Wrap(
       alignment: WrapAlignment.center,
       spacing: 8,
       runSpacing: 8,
       children: [
         _CaptureTipChip(
           icon: Icons.wb_sunny_outlined,
-          label: 'Cahaya Cukup',
+          label: s.captureTipLight,
         ),
         _CaptureTipChip(
           icon: Icons.center_focus_strong_outlined,
-          label: 'Fokus Jelas',
+          label: s.captureTipFocus,
         ),
         _CaptureTipChip(
           icon: Icons.straighten_rounded,
-          label: 'Jarak 15–30 cm',
+          label: s.captureTipDistance,
         ),
       ],
     );
@@ -694,22 +785,23 @@ class _CaptureTipChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.bgSurface,
+        color: colors.bgSurface,
         borderRadius: BorderRadius.circular(AppRadius.full),
-        border: Border.all(color: AppColors.borderSubtle, width: 1),
+        border: Border.all(color: colors.borderSubtle, width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: AppColors.tertiaryDark),
+          Icon(icon, size: 14, color: colors.tertiaryInk),
           const SizedBox(width: 5),
           Text(
             label,
             style: AppTextStyles.labelSm.copyWith(
-              color: AppColors.textSecondary,
+              color: colors.textSecondary,
               fontWeight: FontWeight.w600,
             ),
           ),

@@ -17,10 +17,11 @@ class HomeIconCircleAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: AppColors.bgSurface,
+        color: colors.bgSurface,
         shape: const CircleBorder(),
         elevation: 0,
         child: InkWell(
@@ -31,10 +32,10 @@ class HomeIconCircleAction extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: AppColors.borderSubtle, width: 1),
-              boxShadow: [AppShadows.softSm()],
+              border: Border.all(color: colors.borderSubtle, width: 1),
+              boxShadow: [AppShadows.softSm(color: colors.shadowBase)],
             ),
-            child: Icon(icon, color: AppColors.textPrimary, size: 21),
+            child: Icon(icon, color: colors.textPrimary, size: 21),
           ),
         ),
       ),
@@ -67,15 +68,16 @@ class QuickFeatureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     return PressableScale(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.bgSurface,
+          color: colors.bgSurface,
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: AppColors.borderSubtle, width: 1),
-          boxShadow: [AppShadows.softSm()],
+          border: Border.all(color: colors.borderSubtle, width: 1),
+          boxShadow: [AppShadows.softSm(color: colors.shadowBase)],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -125,7 +127,7 @@ class QuickFeatureCard extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               title,
-              style: AppTextStyles.labelLg.copyWith(
+              style: context.appText.labelLg.copyWith(
                 fontWeight: FontWeight.w800,
               ),
               maxLines: 1,
@@ -138,17 +140,17 @@ class QuickFeatureCard extends StatelessWidget {
                   child: Text(
                     subtitle,
                     style: AppTextStyles.labelSm.copyWith(
-                      color: AppColors.textSecondary,
+                      color: colors.textSecondary,
                       fontWeight: FontWeight.w600,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.chevron_right_rounded,
                   size: 16,
-                  color: AppColors.textTertiary,
+                  color: colors.textTertiary,
                 ),
               ],
             ),
@@ -165,13 +167,14 @@ class StorageRecommendationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.bgSurface,
+        color: colors.bgSurface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.borderSubtle, width: 1),
-        boxShadow: [AppShadows.softSm()],
+        border: Border.all(color: colors.borderSubtle, width: 1),
+        boxShadow: [AppShadows.softSm(color: colors.shadowBase)],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -180,12 +183,12 @@ class StorageRecommendationCard extends StatelessWidget {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: AppColors.tertiaryFixed,
+              color: colors.tertiaryFixed,
               borderRadius: BorderRadius.circular(AppRadius.md),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.kitchen_rounded,
-              color: AppColors.tertiaryDark,
+              color: colors.tertiaryInk,
               size: 24,
             ),
           ),
@@ -197,7 +200,7 @@ class StorageRecommendationCard extends StatelessWidget {
                 Text(
                   'REKOMENDASI PENYIMPANAN',
                   style: AppTextStyles.labelMd.copyWith(
-                    color: AppColors.textPrimary,
+                    color: colors.textPrimary,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.4,
                   ),
@@ -206,26 +209,26 @@ class StorageRecommendationCard extends StatelessWidget {
                 Text(
                   'Daging sapi segar? Simpan di chiller < 4°C (1-2 hari). Bekukan di freezer untuk penyimpanan lebih lama (4-12 bulan).',
                   style: AppTextStyles.bodySm.copyWith(
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                     height: 1.45,
                   ),
                 ),
                 const SizedBox(height: 10),
-                const Wrap(
+                Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: [
                     _TempChip(
                       icon: Icons.ac_unit_rounded,
                       label: 'Chiller < 4°C',
-                      bgColor: AppColors.secondaryFixed,
-                      fgColor: AppColors.secondaryDark,
+                      bgColor: colors.secondaryFixed,
+                      fgColor: colors.secondaryDark,
                     ),
                     _TempChip(
                       icon: Icons.severe_cold_rounded,
                       label: 'Freezer -18°C',
-                      bgColor: AppColors.tertiaryFixed,
-                      fgColor: AppColors.tertiaryDark,
+                      bgColor: colors.tertiaryFixed,
+                      fgColor: colors.tertiaryInk,
                     ),
                   ],
                 ),

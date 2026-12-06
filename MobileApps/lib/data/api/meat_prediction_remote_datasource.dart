@@ -13,6 +13,7 @@ abstract class MeatPredictionRemoteDataSource {
   Future<PredictionResponseModel> predict({
     required String endpointPath,
     required String imagePath,
+    String? meatType,
     CancellationSignal? cancellation,
   });
 
@@ -25,6 +26,7 @@ abstract class MeatPredictionRemoteDataSource {
     required double confidence,
     String? meatType,
     String? question,
+    CancellationSignal? cancellation,
   });
 }
 
@@ -52,6 +54,7 @@ class MeatPredictionRemoteDataSourceImpl
   Future<PredictionResponseModel> predict({
     required String endpointPath,
     required String imagePath,
+    String? meatType,
     CancellationSignal? cancellation,
   }) async {
     try {
@@ -83,6 +86,8 @@ class MeatPredictionRemoteDataSourceImpl
 
       final formData = FormData.fromMap({
         'file': await MultipartFile.fromFile(imagePath),
+        if (meatType != null && meatType.trim().isNotEmpty)
+          'meat_type': meatType.trim(),
       });
 
       final response = await _dio.post<dynamic>(
@@ -146,13 +151,23 @@ class MeatPredictionRemoteDataSourceImpl
     required double confidence,
     String? meatType,
     String? question,
+    CancellationSignal? cancellation,
   }) async {
     try {
+      if (cancellation?.isCancelled ?? false) {
+        throw const RequestCancelledException();
+      }
       final trimmedMeat = meatType?.trim();
       final trimmedQuestion = question?.trim();
+      final cancelToken = CancelToken();
+      cancellation?.whenCancelled.then((_) {
+        if (!cancelToken.isCancelled) {
+          cancelToken.cancel('Dibatalkan pengguna');
+        }
+      });
       final configuredTimeout = _dio.options.receiveTimeout;
-      final llmReceiveTimeout = configuredTimeout != null &&
-              configuredTimeout > _minLlmReceiveTimeout
+      final llmReceiveTimeout =
+          configuredTimeout != null && configuredTimeout > _minLlmReceiveTimeout
           ? configuredTimeout
           : _minLlmReceiveTimeout;
 
@@ -166,6 +181,7 @@ class MeatPredictionRemoteDataSourceImpl
           if (trimmedQuestion != null && trimmedQuestion.isNotEmpty)
             'question': trimmedQuestion,
         },
+        cancelToken: cancelToken,
         options: Options(receiveTimeout: llmReceiveTimeout),
       );
 
@@ -178,6 +194,9 @@ class MeatPredictionRemoteDataSourceImpl
     } on AppException {
       rethrow;
     } on DioException catch (e) {
+      if (e.type == DioExceptionType.cancel || CancelToken.isCancel(e)) {
+        throw const RequestCancelledException();
+      }
       throw _mapDioException(e, isPrediction: false);
     } catch (e) {
       throw InferenceException(
@@ -277,8 +296,9 @@ class MeatPredictionRemoteDataSourceImpl
         return 'Permintaan tidak valid oleh server.';
       case 429:
         final retryAfterRaw = response?.headers.value('retry-after')?.trim();
-        final retrySeconds =
-            retryAfterRaw != null ? int.tryParse(retryAfterRaw) : null;
+        final retrySeconds = retryAfterRaw != null
+            ? int.tryParse(retryAfterRaw)
+            : null;
         if (retrySeconds != null && retrySeconds > 0) {
           return 'Terlalu banyak permintaan. Coba lagi dalam $retrySeconds detik.';
         }

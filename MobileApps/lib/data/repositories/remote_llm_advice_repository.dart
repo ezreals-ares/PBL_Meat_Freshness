@@ -1,5 +1,6 @@
 import 'dart:developer' as developer;
 
+import '../../core/cancellation.dart';
 import '../../core/failures.dart';
 import '../../domain/models/llm_advice.dart';
 import '../../domain/repositories/llm_advice_repository.dart';
@@ -11,9 +12,7 @@ import '../errors/app_exceptions.dart';
 class RemoteLlmAdviceRepository implements LlmAdviceRepository {
   final MeatPredictionRemoteDataSource _remoteDataSource;
 
-  RemoteLlmAdviceRepository({
-    required this._remoteDataSource,
-  });
+  RemoteLlmAdviceRepository({required this._remoteDataSource});
 
   @override
   Future<({LlmAdvice? advice, Failure? failure})> getAdvice({
@@ -21,6 +20,7 @@ class RemoteLlmAdviceRepository implements LlmAdviceRepository {
     required double confidence,
     String? meatType,
     String? question,
+    CancellationSignal? cancellation,
   }) async {
     try {
       final model = await _remoteDataSource.requestAdvice(
@@ -28,8 +28,11 @@ class RemoteLlmAdviceRepository implements LlmAdviceRepository {
         confidence: confidence,
         meatType: meatType,
         question: question,
+        cancellation: cancellation,
       );
       return (advice: model.toEntity(), failure: null);
+    } on RequestCancelledException {
+      return (advice: null, failure: const CancelledFailure());
     } on NetworkException catch (e, stackTrace) {
       developer.log(
         'Kegagalan jaringan/HTTP saat konsultasi Gemini AI',

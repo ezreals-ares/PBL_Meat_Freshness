@@ -27,6 +27,17 @@ class BasePage {
     await element.click();
   }
 
+  async dismissFtueIfPresent(timeout = 3000) {
+    const skipButton = this.byDescContains('Lewati');
+    try {
+      await skipButton.waitForDisplayed({ timeout });
+      await skipButton.click();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    } catch (_) {
+      // FTUE belum muncul atau sudah ditutup.
+    }
+  }
+
   // Bottom Navigation Bar (ShellScreen)
   // Menggunakan $$ + elemen terakhir untuk menghindari StrictSelectorError jika label yang sama muncul di body (mis. BERANDA / RIWAYAT)
   async clickBottomNav(label) {

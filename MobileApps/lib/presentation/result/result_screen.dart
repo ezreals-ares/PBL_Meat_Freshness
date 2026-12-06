@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../core/constants.dart';
 import '../../domain/models/classification_result.dart';
+import '../l10n/app_strings.dart';
 import '../theme/result_ui_ext.dart';
 import '../theme/theme.dart';
 import '../widgets/curved_app_bar.dart';
@@ -9,6 +9,7 @@ import '../widgets/safety_notice_card.dart';
 import 'widgets/ask_ai_section.dart';
 import 'widgets/freshness_result_cards.dart';
 import 'widgets/non_meat_rejection_view.dart';
+import 'widgets/result_action_bar.dart';
 import 'widgets/result_action_button.dart';
 import 'widgets/result_image_preview.dart';
 
@@ -31,46 +32,39 @@ class ResultScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isNonMeat = result.isNonMeat;
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: AppColors.bgCanvas,
+        backgroundColor: colors.bgCanvas,
         resizeToAvoidBottomInset: false,
         body: Column(
           children: [
             CurvedAppBar(
-              title: 'HASIL PINDAI',
+              title: s.resultTitle,
               onBack: () => Navigator.pop(context),
-              trailing: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: AppColors.accent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.restaurant_menu_rounded,
-                  color: AppColors.onAccent,
-                  size: 20,
-                ),
-              ),
             ),
+            // Konten hasil tetap dapat digulir penuh tanpa menutupi aksi bawah.
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.margin,
                   AppSpacing.md,
                   AppSpacing.margin,
-                  28,
+                  20,
                 ),
                 child: isNonMeat
-                    ? NonMeatRejectionView(
-                        result: result,
-                        onScanAgain: () => _handleScanAgain(context),
-                      )
+                    ? NonMeatRejectionView(result: result)
                     : _buildMeatResultContent(context),
               ),
+            ),
+            // Bar aksi lengket: selalu terlihat tanpa perlu menggulir.
+            ResultActionBar(
+              actions: isNonMeat
+                  ? _buildNonMeatActions(context)
+                  : _buildMeatActions(context),
             ),
           ],
         ),
@@ -78,11 +72,66 @@ class ResultScreen extends StatelessWidget {
     );
   }
 
+  List<Widget> _buildMeatActions(BuildContext context) {
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
+    return [
+      ResultActionButton(
+        label: s.scanAgain,
+        icon: Icons.photo_camera_outlined,
+        iconFirst: true,
+        color: colors.bgSurface,
+        textColor: colors.textPrimary,
+        outlined: true,
+        onTap: () => _handleScanAgain(context),
+      ),
+      ResultActionButton(
+        label: s.done,
+        icon: Icons.check_circle_rounded,
+        iconFirst: false,
+        color: AppColors.accent,
+        textColor: AppColors.onAccent,
+        outlined: false,
+        onTap: () {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        },
+      ),
+    ];
+  }
+
+  List<Widget> _buildNonMeatActions(BuildContext context) {
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
+    return [
+      ResultActionButton(
+        label: s.done,
+        icon: Icons.home_outlined,
+        iconFirst: true,
+        color: colors.bgSurface,
+        textColor: colors.textPrimary,
+        outlined: true,
+        onTap: () {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        },
+      ),
+      ResultActionButton(
+        label: s.retakePhoto,
+        icon: Icons.photo_camera_rounded,
+        iconFirst: true,
+        color: AppColors.accent,
+        textColor: AppColors.onAccent,
+        outlined: false,
+        onTap: () => _handleScanAgain(context),
+      ),
+    ];
+  }
+
   Widget _buildMeatResultContent(BuildContext context) {
+    final s = AppStrings.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildScanIdBar(),
+        _buildScanIdBar(context),
         const SizedBox(height: 12),
         ResultImagePreview(
           imagePath: result.imagePath,
@@ -101,53 +150,25 @@ class ResultScreen extends StatelessWidget {
         ],
         if (result.segmentationFallback == true) ...[
           const SizedBox(height: 14),
-          _buildSegmentationFallbackNotice(),
+          _buildSegmentationFallbackNotice(context),
         ],
         if (result.isLowConfidence) ...[
           const SizedBox(height: 14),
-          _buildLowConfidenceWarning(),
+          _buildLowConfidenceWarning(context),
         ],
         const SizedBox(height: 14),
-        const SafetyNoticeCard(
-          title: 'CATATAN KEAMANAN',
-          message: AppConstants.disclaimer,
+        SafetyNoticeCard(
+          title: s.safetyNoteTitle,
+          message: s.disclaimerMessage,
           uppercaseTitle: true,
-        ),
-        const SizedBox(height: 22),
-        Row(
-          children: [
-            Expanded(
-              child: ResultActionButton(
-                label: 'PINDAI LAGI',
-                icon: Icons.photo_camera_outlined,
-                iconFirst: true,
-                color: AppColors.bgSurface,
-                textColor: AppColors.textPrimary,
-                outlined: true,
-                onTap: () => _handleScanAgain(context),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: ResultActionButton(
-                label: 'SELESAI',
-                icon: Icons.check_circle_rounded,
-                iconFirst: false,
-                color: AppColors.accent,
-                textColor: AppColors.onAccent,
-                outlined: false,
-                onTap: () {
-                  Navigator.of(context).popUntil((route) => route.isFirst);
-                },
-              ),
-            ),
-          ],
         ),
       ],
     );
   }
 
-  Widget _buildScanIdBar() {
+  Widget _buildScanIdBar(BuildContext context) {
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       runSpacing: 8,
@@ -156,10 +177,10 @@ class ResultScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: AppColors.bgSurface,
+            color: colors.bgSurface,
             borderRadius: BorderRadius.circular(AppRadius.full),
-            border: Border.all(color: AppColors.borderSubtle, width: 1),
-            boxShadow: [AppShadows.softSm()],
+            border: Border.all(color: colors.borderSubtle, width: 1),
+            boxShadow: [AppShadows.softSm(color: colors.shadowBase)],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -174,9 +195,9 @@ class ResultScreen extends StatelessWidget {
               ),
               const SizedBox(width: 7),
               Text(
-                'PINDAI #MF-${result.id ?? 0}',
+                s.scanId(result.id ?? 0),
                 style: AppTextStyles.labelSm.copyWith(
-                  color: AppColors.textPrimary,
+                  color: colors.textPrimary,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -186,22 +207,22 @@ class ResultScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: AppColors.secondaryFixed,
+            color: colors.secondaryFixed,
             borderRadius: BorderRadius.circular(AppRadius.full),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.memory_rounded,
                 size: 14,
-                color: AppColors.secondaryDark,
+                color: colors.secondaryDark,
               ),
               const SizedBox(width: 5),
               Text(
-                'MODEL: ${result.modelDisplayName}',
+                s.modelPrefix(result.modelDisplayName),
                 style: AppTextStyles.labelSm.copyWith(
-                  color: AppColors.secondaryDark,
+                  color: colors.secondaryDark,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -212,27 +233,29 @@ class ResultScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildSegmentationFallbackNotice() {
+  Widget _buildSegmentationFallbackNotice(BuildContext context) {
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.secondaryFixed,
+        color: colors.secondaryFixed,
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.info_outline_rounded,
-            color: AppColors.secondaryDark,
+            color: colors.secondaryDark,
             size: 20,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'INFO SVM — Area daging sulit dipisahkan dari latar, analisis dilakukan pada seluruh frame gambar.',
+              s.segmentationInfo,
               style: AppTextStyles.bodySm.copyWith(
-                color: AppColors.onSecondaryContainer,
+                color: colors.textPrimary,
                 fontSize: 12.5,
                 height: 1.4,
               ),
@@ -243,11 +266,13 @@ class ResultScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildLowConfidenceWarning() {
+  Widget _buildLowConfidenceWarning(BuildContext context) {
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.warningBg,
+        color: colors.warningBg,
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(
           color: AppColors.accent.withValues(alpha: 0.5),
@@ -257,17 +282,17 @@ class ResultScreen extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.warning_amber_rounded,
-            color: AppColors.amberInk,
+            color: colors.amberInk,
             size: 20,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'KEPERCAYAAN RENDAH — Coba ambil ulang foto dengan pencahayaan yang lebih baik.',
+              s.lowConfidenceInfo,
               style: AppTextStyles.bodySm.copyWith(
-                color: AppColors.amberInk,
+                color: colors.amberInk,
                 fontWeight: FontWeight.w600,
                 fontSize: 12.5,
                 height: 1.4,

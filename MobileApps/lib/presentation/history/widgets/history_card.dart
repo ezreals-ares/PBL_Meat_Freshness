@@ -1,7 +1,10 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
+
 import '../../../core/format.dart';
 import '../../../domain/models/classification_result.dart';
+import '../../l10n/app_strings.dart';
 import '../../theme/result_ui_ext.dart';
 import '../../theme/theme.dart';
 import '../../widgets/status_badge.dart';
@@ -30,6 +33,8 @@ class HistoryCard extends StatelessWidget {
     final timeStr = formatScanTimestamp(item.createdAt);
     final statusColor = item.statusColor;
     final highlightSelected = isSelectionMode && isSelected;
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
 
     return GestureDetector(
       onTap: onTap,
@@ -40,14 +45,16 @@ class HistoryCard extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: highlightSelected
-              ? AppColors.primarySoft.withValues(alpha: 0.45)
-              : AppColors.bgSurface,
+              ? colors.primarySoft.withValues(alpha: 0.45)
+              : colors.bgSurface,
           borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(
-            color: highlightSelected ? AppColors.primary : AppColors.borderSubtle,
+            color: highlightSelected
+                ? AppColors.primary
+                : colors.borderSubtle,
             width: highlightSelected ? 1.5 : 1,
           ),
-          boxShadow: [AppShadows.softSm()],
+          boxShadow: [AppShadows.softSm(color: colors.shadowBase)],
         ),
         child: Row(
           children: [
@@ -56,7 +63,7 @@ class HistoryCard extends StatelessWidget {
               width: 68,
               height: 68,
               decoration: BoxDecoration(
-                color: AppColors.surfaceContainer,
+                color: colors.surfaceContainer,
                 borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               child: ClipRRect(
@@ -68,11 +75,11 @@ class HistoryCard extends StatelessWidget {
                       File(item.imagePath),
                       fit: BoxFit.cover,
                       cacheWidth: 160,
-                      errorBuilder: (ctx, err, st) => const Center(
+                      errorBuilder: (ctx, err, st) => Center(
                         child: Icon(
                           Icons.image_outlined,
                           size: 28,
-                          color: AppColors.textTertiary,
+                          color: colors.textTertiary,
                         ),
                       ),
                     ),
@@ -104,13 +111,15 @@ class HistoryCard extends StatelessWidget {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.surfaceContainer,
+                          color: colors.surfaceContainer,
                           borderRadius: BorderRadius.circular(AppRadius.full),
                         ),
                         child: Text(
-                          '${(item.confidence * 100).toInt()}% KEPERCAYAAN',
+                          s.confidencePercentLabel(
+                            (item.confidence * 100).toInt(),
+                          ),
                           style: AppTextStyles.labelSm.copyWith(
-                            color: AppColors.textSecondary,
+                            color: colors.textSecondary,
                             fontSize: 10,
                           ),
                         ),
@@ -119,8 +128,9 @@ class HistoryCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    item.meatType?.toUpperCase() ?? item.displayName,
-                    style: AppTextStyles.headlineSm.copyWith(fontSize: 15.5),
+                    item.meatType?.toUpperCase() ??
+                        s.labelName(item.result),
+                    style: context.appText.headlineSm.copyWith(fontSize: 15.5),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -133,41 +143,22 @@ class HistoryCard extends StatelessWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.schedule_rounded,
                             size: 13,
-                            color: AppColors.textTertiary,
+                            color: colors.textTertiary,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             timeStr.toUpperCase(),
                             style: AppTextStyles.labelSm.copyWith(
-                              color: AppColors.textSecondary,
+                              color: colors.textSecondary,
                               fontSize: 10.5,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
                       ),
-                      if (item.modelShortName.isNotEmpty)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.secondaryFixed,
-                            borderRadius: BorderRadius.circular(AppRadius.full),
-                          ),
-                          child: Text(
-                            item.modelShortName,
-                            style: AppTextStyles.labelSm.copyWith(
-                              color: AppColors.secondaryDark,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                 ],
@@ -189,23 +180,23 @@ class HistoryCard extends StatelessWidget {
                         size: 24,
                         color: isSelected
                             ? AppColors.primary
-                            : AppColors.textTertiary,
+                            : colors.textTertiary,
                       ),
                     )
                   : Material(
                       key: const ValueKey<String>('delete_action'),
-                      color: AppColors.statusSpoiledSoft,
+                      color: colors.statusSpoiledSoft,
                       borderRadius: BorderRadius.circular(AppRadius.sm),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(AppRadius.sm),
                         onTap: onDelete,
-                        child: const SizedBox(
+                        child: SizedBox(
                           width: 42,
                           height: 42,
                           child: Icon(
                             Icons.delete_outline_rounded,
                             size: 20,
-                            color: AppColors.statusSpoiled,
+                            color: colors.statusSpoiledInk,
                           ),
                         ),
                       ),

@@ -32,6 +32,7 @@ class AnalyzeMeatUseCase {
   Future<({ClassificationResult? result, Failure? failure})> call({
     required String sourceImagePath,
     PredictionModelType modelType = PredictionModelType.svm,
+    String? meatType,
     CancellationSignal? cancellation,
   }) async {
     final trimmedSource = sourceImagePath.trim();
@@ -46,6 +47,7 @@ class AnalyzeMeatUseCase {
     final prediction = await _classifierRepository.classify(
       imagePath: trimmedSource,
       modelType: modelType,
+      meatType: meatType,
       cancellation: cancellation,
     );
     if (cancellation?.isCancelled ?? false) {
@@ -55,7 +57,8 @@ class AnalyzeMeatUseCase {
     if (prediction.failure != null || output == null) {
       return (
         result: null,
-        failure: prediction.failure ??
+        failure:
+            prediction.failure ??
             const ServerFailure('Respons klasifikasi tidak tersedia.'),
       );
     }
@@ -67,12 +70,14 @@ class AnalyzeMeatUseCase {
       return (
         result: ClassificationResult(
           imagePath: trimmedSource,
+          meatType: meatType,
           result: AppConstants.nonMeatLabel,
           confidence: output.confidence,
           createdAt: now,
           modelType: output.modelType,
-          probabilities:
-              output.probabilities.isNotEmpty ? output.probabilities : null,
+          probabilities: output.probabilities.isNotEmpty
+              ? output.probabilities
+              : null,
           segmentationFallback: output.segmentationFallback,
           isMeat: false,
           rejectionReason: output.rejectionReason,
@@ -87,7 +92,8 @@ class AnalyzeMeatUseCase {
     if (stored.failure != null || storedPath == null || storedPath.isEmpty) {
       return (
         result: null,
-        failure: stored.failure ??
+        failure:
+            stored.failure ??
             const LocalFailure('Gagal memperoleh lokasi gambar tersimpan.'),
       );
     }
@@ -99,12 +105,14 @@ class AnalyzeMeatUseCase {
     // 4. Simpan riwayat ke SQLite; bersihkan file salinan jika save gagal
     final result = ClassificationResult(
       imagePath: storedPath,
+      meatType: meatType,
       result: output.label,
       confidence: output.confidence,
       createdAt: now,
       modelType: output.modelType,
-      probabilities:
-          output.probabilities.isNotEmpty ? output.probabilities : null,
+      probabilities: output.probabilities.isNotEmpty
+          ? output.probabilities
+          : null,
       segmentationFallback: output.segmentationFallback,
     );
 

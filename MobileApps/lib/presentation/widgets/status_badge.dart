@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/theme.dart';
 
 /// Status badge pill modern untuk hasil kesegaran — FRESH / HALF-FRESH / SPOILED.
@@ -17,25 +18,32 @@ class StatusBadge extends StatelessWidget {
   });
 
   factory StatusBadge.fresh() => const StatusBadge(
-        label: 'FRESH',
-        backgroundColor: AppColors.statusFreshSoft,
-        textColor: AppColors.statusFreshInk,
-        icon: Icons.verified_rounded,
-      );
+    label: 'FRESH',
+    backgroundColor: AppColors.statusFreshSoft,
+    textColor: AppColors.statusFreshInk,
+    icon: Icons.verified_rounded,
+  );
 
   factory StatusBadge.halfFresh() => const StatusBadge(
-        label: 'HALF-FRESH',
-        backgroundColor: AppColors.statusHalfSoft,
-        textColor: AppColors.amberInk,
-        icon: Icons.warning_amber_rounded,
-      );
+    label: 'HALF-FRESH',
+    backgroundColor: AppColors.statusHalfSoft,
+    textColor: AppColors.amberInk,
+    icon: Icons.warning_amber_rounded,
+  );
 
   factory StatusBadge.spoiled() => const StatusBadge(
-        label: 'SPOILED',
-        backgroundColor: AppColors.statusSpoiledSoft,
-        textColor: AppColors.statusSpoiledInk,
-        icon: Icons.dangerous_rounded,
-      );
+    label: 'SPOILED',
+    backgroundColor: AppColors.statusSpoiledSoft,
+    textColor: AppColors.statusSpoiledInk,
+    icon: Icons.dangerous_rounded,
+  );
+
+  factory StatusBadge.unknown({String label = 'UNKNOWN'}) => StatusBadge(
+    label: label,
+    backgroundColor: AppColors.surfaceContainer,
+    textColor: AppColors.textSecondary,
+    icon: Icons.help_outline_rounded,
+  );
 
   factory StatusBadge.fromResult(String result) {
     switch (result) {
@@ -45,8 +53,10 @@ class StatusBadge extends StatelessWidget {
         return StatusBadge.halfFresh();
       case 'spoiled':
         return StatusBadge.spoiled();
+      case 'non_meat':
+        return StatusBadge.unknown(label: 'NON-MEAT');
       default:
-        return StatusBadge.fresh();
+        return StatusBadge.unknown();
     }
   }
 

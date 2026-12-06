@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
 import '../theme/theme.dart';
 
 /// Indikator loading modern dengan kartu putih melayang & aksen ruby/amber.
 class AppLoadingOverlay extends StatelessWidget {
-  final String text;
+  /// Teks utama; bila `null` memakai teks terlokalisasi.
+  final String? text;
   final VoidCallback? onCancel;
 
-  const AppLoadingOverlay({
-    super.key,
-    this.text = 'MENGANALISIS GAMBAR...',
-    this.onCancel,
-  });
+  const AppLoadingOverlay({super.key, this.text, this.onCancel});
 
   // ─── Overlay management ───────────────────────────────────
   static OverlayEntry? _overlayEntry;
@@ -22,7 +20,7 @@ class AppLoadingOverlay extends StatelessWidget {
   /// Tampilkan loading overlay di atas layar aktif dan kembalikan token generasi overlay.
   static int show(
     BuildContext context, {
-    String text = 'MENGANALISIS GAMBAR...',
+    String? text,
     VoidCallback? onCancel,
   }) {
     final previous = _overlayEntry;
@@ -61,11 +59,16 @@ class AppLoadingOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
+    final resolvedText = text ?? s.analyzingMeat;
     return Stack(
       children: [
         ModalBarrier(
           dismissible: false,
-          color: AppColors.textPrimary.withValues(alpha: 0.45),
+          color: Theme.of(context).brightness == Brightness.dark
+              ? Colors.black.withValues(alpha: 0.62)
+              : AppColors.textPrimary.withValues(alpha: 0.45),
         ),
         Center(
           child: Container(
@@ -75,9 +78,9 @@ class AppLoadingOverlay extends StatelessWidget {
           vertical: AppSpacing.xl,
         ),
         decoration: BoxDecoration(
-          color: AppColors.bgSurface,
+          color: colors.bgSurface,
           borderRadius: BorderRadius.circular(AppRadius.xl),
-          boxShadow: [AppShadows.softCard()],
+          boxShadow: [AppShadows.softCard(color: colors.shadowBase)],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -103,18 +106,18 @@ class AppLoadingOverlay extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
-              text.toUpperCase(),
+              resolvedText.toUpperCase(),
               style: AppTextStyles.labelLg.copyWith(
-                color: AppColors.textPrimary,
+                color: colors.textPrimary,
                 letterSpacing: 0.8,
               ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Mohon tunggu sebentar, AI sedang memeriksa warna dan tekstur daging.',
+              s.loadingOverlaySubtitle,
               style: AppTextStyles.bodySm.copyWith(
-                color: AppColors.textSecondary,
+                color: colors.textSecondary,
               ),
               textAlign: TextAlign.center,
             ),
@@ -124,7 +127,7 @@ class AppLoadingOverlay extends StatelessWidget {
                 key: const Key('loading_overlay_cancel_button'),
                 onPressed: onCancel,
                 icon: const Icon(Icons.close_rounded, size: 18),
-                label: const Text('BATALKAN'),
+                label: Text(s.cancelLoading),
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.primary,
                   textStyle: AppTextStyles.labelLg,

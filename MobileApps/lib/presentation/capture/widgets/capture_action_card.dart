@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/app_strings.dart';
 import '../../theme/theme.dart';
 import '../../widgets/pressable_scale.dart';
 
@@ -19,11 +20,12 @@ class CaptureShutterButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDisabled = isCapturing || onTap == null;
+    final s = AppStrings.of(context);
 
     return Semantics(
       button: true,
       enabled: !isDisabled,
-      label: isCapturing ? 'Sedang mengambil foto' : label,
+      label: isCapturing ? s.actionTakeSubtitle : label,
       child: IgnorePointer(
         ignoring: isDisabled,
         child: PressableScale(
@@ -67,7 +69,7 @@ class CaptureShutterButton extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  isCapturing ? 'MENGAMBIL...' : label,
+                  isCapturing ? s.actionTaking : label,
                   style: AppTextStyles.labelLg.copyWith(
                     fontSize: 15,
                     color: Colors.white,
@@ -98,11 +100,13 @@ class CompactGalleryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDisabled = onTap == null;
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
 
     return Semantics(
       button: true,
       enabled: !isDisabled,
-      label: 'Unggah foto dari galeri',
+      label: s.actionUploadSubtitle,
       child: IgnorePointer(
         ignoring: isDisabled,
         child: Opacity(
@@ -114,10 +118,10 @@ class CompactGalleryButton extends StatelessWidget {
               height: 38,
               padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
-                color: AppColors.bgSurface,
+                color: colors.bgSurface,
                 borderRadius: BorderRadius.circular(AppRadius.full),
-                border: Border.all(color: AppColors.borderDefault, width: 1),
-                boxShadow: [AppShadows.softSm()],
+                border: Border.all(color: colors.borderDefault, width: 1),
+                boxShadow: [AppShadows.softSm(color: colors.shadowBase)],
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -125,14 +129,14 @@ class CompactGalleryButton extends StatelessWidget {
                   Container(
                     width: 22,
                     height: 22,
-                    decoration: const BoxDecoration(
-                      color: AppColors.secondaryFixed,
+                    decoration: BoxDecoration(
+                      color: colors.secondaryFixed,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.add_photo_alternate_rounded,
                       size: 13,
-                      color: AppColors.secondaryDark,
+                      color: colors.secondaryDark,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -141,7 +145,7 @@ class CompactGalleryButton extends StatelessWidget {
                     style: AppTextStyles.labelMd.copyWith(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                      color: colors.textPrimary,
                       letterSpacing: 0.3,
                     ),
                   ),

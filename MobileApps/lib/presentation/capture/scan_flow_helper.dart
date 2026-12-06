@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../core/failures.dart';
 import '../../domain/repositories/server_health_repository.dart';
+import '../l10n/app_strings.dart';
 import '../preview/preview_screen.dart';
 import '../providers/history_provider.dart';
 import '../providers/scan_provider.dart';
@@ -72,6 +73,7 @@ Future<void> startMeatAnalysis(
 }) async {
   final scanProvider = context.read<ScanProvider>();
   if (scanProvider.isBusy) return;
+  final s = AppStrings.of(context, listen: false);
 
   final checkGeneration = scanProvider.requestGeneration;
   scanProvider.setCheckingConnection(true);
@@ -98,17 +100,14 @@ Future<void> startMeatAnalysis(
     return;
   }
   if (!isConnected) {
-    _showTopErrorSnackBar(
-      context,
-      'Tidak ada koneksi internet. Periksa jaringan Anda lalu coba lagi.',
-    );
+    _showTopErrorSnackBar(context, s.noInternet);
     return;
   }
 
   late final int overlayToken;
   overlayToken = AppLoadingOverlay.show(
     context,
-    text: 'MENGANALISIS DAGING...',
+    text: s.analyzingMeat,
     onCancel: () {
       scanProvider.cancelAnalysis();
       AppLoadingOverlay.hide(token: overlayToken);
@@ -150,7 +149,7 @@ Future<void> startMeatAnalysis(
   } else {
     _showTopErrorSnackBar(
       context,
-      scanProvider.errorMessage ?? 'Analisis gagal. Coba lagi.',
+      scanProvider.errorMessage ?? s.analysisFailedFallback,
     );
   }
 }
