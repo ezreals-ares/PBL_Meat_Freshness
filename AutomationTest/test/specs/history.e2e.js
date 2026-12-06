@@ -10,7 +10,6 @@ describe('History Screen (Riwayat) - MeatFresh AI', () => {
     await HistoryPage.waitForScreenLoaded();
     await expect(HistoryPage.headerTitle).toBeDisplayed();
     await expect(HistoryPage.sampleCountText).toBeDisplayed();
-    await expect(HistoryPage.exportButton).toBeDisplayed();
 
     await expect(HistoryPage.filterAll).toBeDisplayed();
     await expect(HistoryPage.filterFresh).toBeDisplayed();

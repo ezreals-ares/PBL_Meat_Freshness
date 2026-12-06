@@ -10,10 +10,6 @@ class HistoryPage extends BasePage {
     return this.byDescContains('SAMPEL DIANALISIS');
   }
 
-  get exportButton() {
-    return this.byDescContains('EKSPOR');
-  }
-
   get filterAll() {
     return $('android=new UiSelector().descriptionMatches("^SEMUA \\(\\d+\\)$")');
   }

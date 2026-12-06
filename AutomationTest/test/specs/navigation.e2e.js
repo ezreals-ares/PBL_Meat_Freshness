@@ -25,7 +25,8 @@ describe('Navigasi Utama & Aksi Cepat - MeatFresh AI', () => {
   it('tombol MULAI CEK di beranda harus membuka halaman Pindai', async () => {
     await HomePage.tapStartCheck();
     await CapturePage.waitForScreenLoaded();
-    await expect(CapturePage.targetBadge).toBeDisplayed();
+    await expect(CapturePage.headerTitle).toBeDisplayed();
+    await expect(CapturePage.startCameraButton).toBeDisplayed();
 
     await CapturePage.openBeranda();
   });

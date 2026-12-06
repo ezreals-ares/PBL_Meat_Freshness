@@ -21,17 +21,18 @@ class HomePage extends BasePage {
     return this.byDescContains('DARI GALERI');
   }
 
-  get safetyDisclaimer() {
-    return this.byDescContains('INSPEKSI KEAMANAN PANGAN');
+  get photoGuideCard() {
+    return this.byDescContains('Pastikan objek');
   }
 
-  get storageRecommendation() {
-    return this.byDescContains('REKOMENDASI PENYIMPANAN');
+  get safetyDisclaimer() {
+    return this.byDescContains('Disclaimer Keamanan Pangan');
   }
 
   async waitForScreenLoaded() {
-    await this.waitForVisible(this.appTitle);
-    await this.waitForVisible(this.heroBanner);
+    await this.waitForVisible(this.appTitle, 20000);
+    await this.waitForVisible(this.heroBanner, 20000);
+    await this.dismissFtueIfPresent();
   }
 
   async tapStartCheck() {

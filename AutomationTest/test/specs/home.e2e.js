@@ -12,10 +12,13 @@ describe('Home Screen (Beranda) - MeatFresh AI', () => {
     await expect(HomePage.quickUploadButton).toBeDisplayed();
 
     // Scroll ke bawah jika kartu panduan & disclaimer berada di luar viewport awal
-    if (!(await HomePage.safetyDisclaimer.isExisting())) {
+    if (
+      !(await HomePage.photoGuideCard.isExisting()) ||
+      !(await HomePage.safetyDisclaimer.isExisting())
+    ) {
       await HomePage.scrollDown();
     }
-    await expect(HomePage.storageRecommendation).toBeDisplayed();
+    await expect(HomePage.photoGuideCard).toBeDisplayed();
     await expect(HomePage.safetyDisclaimer).toBeDisplayed();
   });
 });
