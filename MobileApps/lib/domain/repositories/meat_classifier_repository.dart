@@ -13,6 +13,7 @@ abstract interface class MeatClassifierRepository {
   Future<({PredictionOutput? output, Failure? failure})> classify({
     required String imagePath,
     PredictionModelType modelType = PredictionModelType.svm,
+    String? meatType,
     CancellationSignal? cancellation,
   });
 }

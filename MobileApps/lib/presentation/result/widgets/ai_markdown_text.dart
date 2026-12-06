@@ -19,11 +19,16 @@ class AiMarkdownText extends StatefulWidget {
 
 class _AiMarkdownTextState extends State<AiMarkdownText> {
   late Widget _cachedContent;
+  AppSurfaceColors? _cachedColors;
 
   @override
-  void initState() {
-    super.initState();
-    _cachedContent = _buildMarkdownContent();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final colors = context.appColors;
+    if (_cachedColors != colors) {
+      _cachedColors = colors;
+      _cachedContent = _buildMarkdownContent(colors);
+    }
   }
 
   @override
@@ -31,16 +36,18 @@ class _AiMarkdownTextState extends State<AiMarkdownText> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.data != widget.data ||
         oldWidget.baseStyle != widget.baseStyle) {
-      _cachedContent = _buildMarkdownContent();
+      _cachedContent = _buildMarkdownContent(
+        _cachedColors ?? context.appColors,
+      );
     }
   }
 
-  Widget _buildMarkdownContent() {
+  Widget _buildMarkdownContent(AppSurfaceColors colors) {
     final effectiveStyle = widget.baseStyle ??
-        const TextStyle(
+        TextStyle(
           fontSize: 14,
           height: 1.55,
-          color: AppColors.textPrimary,
+          color: colors.textPrimary,
         );
 
     final blocks = _parseMarkdownBlocks(widget.data);
@@ -61,7 +68,7 @@ class _AiMarkdownTextState extends State<AiMarkdownText> {
           ),
         );
       }
-      children.add(_buildBlockWidget(block, effectiveStyle));
+      children.add(_buildBlockWidget(block, effectiveStyle, colors));
     }
 
     return SelectionArea(
@@ -95,7 +102,11 @@ class _AiMarkdownTextState extends State<AiMarkdownText> {
     return 10;
   }
 
-  Widget _buildBlockWidget(_MdBlock block, TextStyle baseStyle) {
+  Widget _buildBlockWidget(
+    _MdBlock block,
+    TextStyle baseStyle,
+    AppSurfaceColors colors,
+  ) {
     if (block is _MdHeadingBlock) {
       final TextStyle headingStyle;
       switch (block.level) {
@@ -104,7 +115,7 @@ class _AiMarkdownTextState extends State<AiMarkdownText> {
             fontSize: 16.5,
             fontWeight: FontWeight.w800,
             height: 1.35,
-            color: AppColors.primaryDark,
+            color: colors.primaryDark,
           );
           break;
         case 2:
@@ -112,7 +123,7 @@ class _AiMarkdownTextState extends State<AiMarkdownText> {
             fontSize: 15.5,
             fontWeight: FontWeight.w800,
             height: 1.35,
-            color: AppColors.textPrimary,
+            color: colors.textPrimary,
           );
           break;
         default:
@@ -120,7 +131,7 @@ class _AiMarkdownTextState extends State<AiMarkdownText> {
             fontSize: 14.5,
             fontWeight: FontWeight.w700,
             height: 1.4,
-            color: AppColors.amberInk,
+            color: colors.amberInk,
           );
           break;
       }
@@ -128,7 +139,7 @@ class _AiMarkdownTextState extends State<AiMarkdownText> {
       return Text.rich(
         TextSpan(
           style: headingStyle,
-          children: parseMarkdownInlineSpans(block.text, headingStyle),
+          children: parseMarkdownInlineSpans(block.text, headingStyle, colors),
         ),
       );
     }
@@ -145,7 +156,7 @@ class _AiMarkdownTextState extends State<AiMarkdownText> {
                 block.indentLevel == 0 ? '•' : '◦',
                 style: baseStyle.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: AppColors.amberInk,
+                  color: colors.amberInk,
                 ),
               ),
             ),
@@ -153,7 +164,7 @@ class _AiMarkdownTextState extends State<AiMarkdownText> {
               child: Text.rich(
                 TextSpan(
                   style: baseStyle,
-                  children: parseMarkdownInlineSpans(block.text, baseStyle),
+                  children: parseMarkdownInlineSpans(block.text, baseStyle, colors),
                 ),
               ),
             ),
@@ -174,7 +185,7 @@ class _AiMarkdownTextState extends State<AiMarkdownText> {
                 '${block.number}.',
                 style: baseStyle.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: AppColors.amberInk,
+                  color: colors.amberInk,
                 ),
               ),
             ),
@@ -183,7 +194,7 @@ class _AiMarkdownTextState extends State<AiMarkdownText> {
               child: Text.rich(
                 TextSpan(
                   style: baseStyle,
-                  children: parseMarkdownInlineSpans(block.text, baseStyle),
+                  children: parseMarkdownInlineSpans(block.text, baseStyle, colors),
                 ),
               ),
             ),
@@ -196,7 +207,7 @@ class _AiMarkdownTextState extends State<AiMarkdownText> {
       return Container(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
         decoration: BoxDecoration(
-          color: AppColors.accentSoft.withValues(alpha: 0.45),
+          color: colors.accentSoft.withValues(alpha: 0.45),
           borderRadius: BorderRadius.circular(AppRadius.xs),
           border: const Border(
             left: BorderSide(color: AppColors.accent, width: 3),
@@ -205,7 +216,7 @@ class _AiMarkdownTextState extends State<AiMarkdownText> {
         child: Text.rich(
           TextSpan(
             style: baseStyle,
-            children: parseMarkdownInlineSpans(block.text, baseStyle),
+            children: parseMarkdownInlineSpans(block.text, baseStyle, colors),
           ),
         ),
       );
@@ -215,26 +226,26 @@ class _AiMarkdownTextState extends State<AiMarkdownText> {
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.surfaceContainer,
+          color: colors.surfaceContainer,
           borderRadius: BorderRadius.circular(AppRadius.xs),
-          border: Border.all(color: AppColors.borderDefault),
+          border: Border.all(color: colors.borderDefault),
         ),
         child: Text(
           block.code,
           style: baseStyle.copyWith(
             fontFamily: 'monospace',
             fontSize: (baseStyle.fontSize ?? 14) - 1.0,
-            color: AppColors.primaryDark,
+            color: colors.primaryDark,
           ),
         ),
       );
     }
 
     if (block is _MdDividerBlock) {
-      return const Divider(
+      return Divider(
         height: 1,
         thickness: 1,
-        color: AppColors.borderDefault,
+        color: colors.borderDefault,
       );
     }
 
@@ -242,7 +253,7 @@ class _AiMarkdownTextState extends State<AiMarkdownText> {
     return Text.rich(
       TextSpan(
         style: baseStyle,
-        children: parseMarkdownInlineSpans(paragraph.text, baseStyle),
+        children: parseMarkdownInlineSpans(paragraph.text, baseStyle, colors),
       ),
     );
   }
@@ -542,7 +553,12 @@ int _findClosingSingleUnderscore(String input, int start) {
 
 /// Mengurai inline Markdown (`**bold**`, `*italic*`, `` `code` ``, `[text](url)`,
 /// `~~strike~~`) menjadi daftar [InlineSpan] yang aman untuk `Text.rich`.
-List<InlineSpan> parseMarkdownInlineSpans(String input, TextStyle baseStyle) {
+List<InlineSpan> parseMarkdownInlineSpans(
+  String input,
+  TextStyle baseStyle, [
+  AppSurfaceColors? palette,
+]) {
+  final surfaceColors = palette ?? AppSurfaceColors.light;
   final spans = <InlineSpan>[];
   final buffer = StringBuffer();
 
@@ -576,8 +592,8 @@ List<InlineSpan> parseMarkdownInlineSpans(String input, TextStyle baseStyle) {
             style: baseStyle.copyWith(
               fontFamily: 'monospace',
               fontSize: (baseStyle.fontSize ?? 14) - 0.5,
-              backgroundColor: AppColors.surfaceContainer,
-              color: AppColors.primaryDark,
+              backgroundColor: surfaceColors.surfaceContainer,
+              color: surfaceColors.primaryDark,
             ),
           ),
         );
@@ -603,7 +619,7 @@ List<InlineSpan> parseMarkdownInlineSpans(String input, TextStyle baseStyle) {
             spans.add(
               TextSpan(
                 style: linkStyle,
-                children: parseMarkdownInlineSpans(label, linkStyle),
+                children: parseMarkdownInlineSpans(label, linkStyle, surfaceColors),
               ),
             );
             i = closeParen + 1;
@@ -627,7 +643,7 @@ List<InlineSpan> parseMarkdownInlineSpans(String input, TextStyle baseStyle) {
           spans.add(
             TextSpan(
               style: nextStyle,
-              children: parseMarkdownInlineSpans(inner, nextStyle),
+              children: parseMarkdownInlineSpans(inner, nextStyle, surfaceColors),
             ),
           );
           i = closeIdx + 3;
@@ -646,7 +662,7 @@ List<InlineSpan> parseMarkdownInlineSpans(String input, TextStyle baseStyle) {
         spans.add(
           TextSpan(
             style: nextStyle,
-            children: parseMarkdownInlineSpans(inner, nextStyle),
+            children: parseMarkdownInlineSpans(inner, nextStyle, surfaceColors),
           ),
         );
         i = closeIdx + 2;
@@ -665,7 +681,7 @@ List<InlineSpan> parseMarkdownInlineSpans(String input, TextStyle baseStyle) {
         spans.add(
           TextSpan(
             style: nextStyle,
-            children: parseMarkdownInlineSpans(inner, nextStyle),
+            children: parseMarkdownInlineSpans(inner, nextStyle, surfaceColors),
           ),
         );
         i = closeIdx + 2;
@@ -685,7 +701,7 @@ List<InlineSpan> parseMarkdownInlineSpans(String input, TextStyle baseStyle) {
           spans.add(
             TextSpan(
               style: nextStyle,
-              children: parseMarkdownInlineSpans(inner, nextStyle),
+              children: parseMarkdownInlineSpans(inner, nextStyle, surfaceColors),
             ),
           );
           i = closeIdx + 2;
@@ -708,7 +724,7 @@ List<InlineSpan> parseMarkdownInlineSpans(String input, TextStyle baseStyle) {
         spans.add(
           TextSpan(
             style: nextStyle,
-            children: parseMarkdownInlineSpans(inner, nextStyle),
+            children: parseMarkdownInlineSpans(inner, nextStyle, surfaceColors),
           ),
         );
         i = closeIdx + 1;
@@ -731,7 +747,7 @@ List<InlineSpan> parseMarkdownInlineSpans(String input, TextStyle baseStyle) {
         spans.add(
           TextSpan(
             style: nextStyle,
-            children: parseMarkdownInlineSpans(inner, nextStyle),
+            children: parseMarkdownInlineSpans(inner, nextStyle, surfaceColors),
           ),
         );
         i = closeIdx + 1;

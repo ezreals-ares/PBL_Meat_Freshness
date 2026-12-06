@@ -1,9 +1,12 @@
 import 'dart:async';
+
 import 'package:camera/camera.dart' show CameraException;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+
+import '../l10n/app_strings.dart';
 import '../providers/ftue_provider.dart';
 import '../theme/theme.dart';
 import '../widgets/coach_mark_overlay.dart';
@@ -11,6 +14,9 @@ import 'capture_camera_service.dart';
 import 'scan_flow_helper.dart';
 import 'widgets/capture_action_card.dart';
 import 'widgets/capture_viewfinder.dart';
+
+/// Jenis pesan galat kamera yang ditampilkan di viewfinder.
+enum _CameraErrorKind { unavailable, startFailed }
 
 class CaptureScreen extends StatefulWidget {
   final bool isActive;
@@ -42,10 +48,11 @@ class _CaptureScreenState extends State<CaptureScreen>
   late Animation<double> _pulseAnimation;
 
   CaptureCameraStatus _cameraStatus = CaptureCameraStatus.idle;
-  String? _cameraError;
+  _CameraErrorKind? _cameraError;
   String? _frozenCapturePath;
   bool _isFlashOn = false;
   bool _isCapturing = false;
+  bool _isPickingImage = false;
   bool _isRouteCovered = false;
   bool _isHostingRouteCurrent = true;
   bool _isRequestingPermission = false;
@@ -65,8 +72,6 @@ class _CaptureScreenState extends State<CaptureScreen>
   final GlobalKey _viewfinderTourKey = GlobalKey();
   final GlobalKey _shutterTourKey = GlobalKey();
   final GlobalKey _galleryTourKey = GlobalKey();
-
-  late final List<CoachMarkStep> _scanTourSteps;
 
   OverlayEntry? _scanTourOverlay;
   bool _scanTourScheduled = false;
@@ -92,32 +97,6 @@ class _CaptureScreenState extends State<CaptureScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _scanTourSteps = [
-      CoachMarkStep(
-        targetKey: _viewfinderTourKey,
-        title: 'Kotak Kamera Langsung',
-        description:
-            'Arahkan kamera 15–30 cm ke permukaan daging. Ketuk layar untuk fokus atau pakai tombol flash.',
-        icon: Icons.center_focus_strong_rounded,
-        borderRadius: AppRadius.xl,
-      ),
-      CoachMarkStep(
-        targetKey: _shutterTourKey,
-        title: 'Ambil Foto Daging',
-        description:
-            'Tekan MULAI KAMERA untuk menyalakan kamera, lalu AMBIL FOTO untuk memotret daging dan lanjut ke pratinjau analisis AI.',
-        icon: Icons.photo_camera_rounded,
-        borderRadius: AppRadius.lg,
-      ),
-      CoachMarkStep(
-        targetKey: _galleryTourKey,
-        title: 'Unggah dari Galeri',
-        description:
-            'Punya foto daging tersimpan? Ketuk tombol ringkas ini untuk memilih foto dari galeri.',
-        icon: Icons.add_photo_alternate_rounded,
-        borderRadius: AppRadius.full,
-      ),
-    ];
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1600),
@@ -258,7 +237,8 @@ class _CaptureScreenState extends State<CaptureScreen>
     final ftueProvider = Provider.of<FtueProvider?>(context, listen: false);
     final isCurrentRoute =
         widget.isFtueAllowed && (ModalRoute.of(context)?.isCurrent ?? true);
-    final canShow = ftueProvider != null &&
+    final canShow =
+        ftueProvider != null &&
         ftueProvider.shouldShowScanTour &&
         widget.isActive &&
         isCurrentRoute &&
@@ -300,9 +280,34 @@ class _CaptureScreenState extends State<CaptureScreen>
       final overlay = Overlay.maybeOf(context);
       if (overlay == null) return;
 
+      final s = AppStrings.of(context, listen: false);
+      final steps = [
+        CoachMarkStep(
+          targetKey: _viewfinderTourKey,
+          title: s.captureTourViewfinderTitle,
+          description: s.captureTourViewfinderBody,
+          icon: Icons.center_focus_strong_rounded,
+          borderRadius: AppRadius.xl,
+        ),
+        CoachMarkStep(
+          targetKey: _shutterTourKey,
+          title: s.captureTourShutterTitle,
+          description: s.captureTourShutterBody,
+          icon: Icons.photo_camera_rounded,
+          borderRadius: AppRadius.lg,
+        ),
+        CoachMarkStep(
+          targetKey: _galleryTourKey,
+          title: s.captureTourGalleryTitle,
+          description: s.captureTourGalleryBody,
+          icon: Icons.add_photo_alternate_rounded,
+          borderRadius: AppRadius.full,
+        ),
+      ];
+
       final entry = OverlayEntry(
         builder: (_) => CoachMarkOverlay(
-          steps: _scanTourSteps,
+          steps: steps,
           onComplete: () {
             _removeScanTourOverlay();
             unawaited(latest.completeScanTour());
@@ -421,7 +426,7 @@ class _CaptureScreenState extends State<CaptureScreen>
       if (!mounted || token != _lifecycleToken) return;
       setState(() {
         _cameraStatus = CaptureCameraStatus.unavailable;
-        _cameraError = 'Pratinjau kamera tidak tersedia di perangkat ini.';
+        _cameraError = _CameraErrorKind.unavailable;
         _frozenCapturePath = null;
         _isResumingCamera = false;
       });
@@ -430,7 +435,7 @@ class _CaptureScreenState extends State<CaptureScreen>
       if (!mounted || token != _lifecycleToken) return;
       setState(() {
         _cameraStatus = CaptureCameraStatus.unavailable;
-        _cameraError = 'Pratinjau kamera tidak tersedia di perangkat ini.';
+        _cameraError = _CameraErrorKind.unavailable;
         _frozenCapturePath = null;
         _isResumingCamera = false;
       });
@@ -450,8 +455,7 @@ class _CaptureScreenState extends State<CaptureScreen>
       debugPrint('CaptureScreen gagal menyalakan kamera: $e\n$st');
       setState(() {
         _cameraStatus = CaptureCameraStatus.error;
-        _cameraError =
-            'Gagal menyalakan kamera. Coba lagi atau gunakan tombol Ambil Foto.';
+        _cameraError = _CameraErrorKind.startFailed;
         _frozenCapturePath = null;
         _isResumingCamera = false;
       });
@@ -461,8 +465,7 @@ class _CaptureScreenState extends State<CaptureScreen>
       debugPrint('CaptureScreen gagal menyalakan kamera: $e\n$st');
       setState(() {
         _cameraStatus = CaptureCameraStatus.error;
-        _cameraError =
-            'Gagal menyalakan kamera. Coba lagi atau gunakan tombol Ambil Foto.';
+        _cameraError = _CameraErrorKind.startFailed;
         _frozenCapturePath = null;
         _isResumingCamera = false;
       });
@@ -496,7 +499,9 @@ class _CaptureScreenState extends State<CaptureScreen>
   }
 
   Future<void> _handleCaptureAction() async {
-    if (_isCapturing || _cameraStatus == CaptureCameraStatus.initializing) {
+    if (_isCapturing ||
+        _isPickingImage ||
+        _cameraStatus == CaptureCameraStatus.initializing) {
       return;
     }
 
@@ -545,9 +550,7 @@ class _CaptureScreenState extends State<CaptureScreen>
         if (mounted) {
           setState(() => _isCapturing = false);
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Gagal mengambil foto. Coba lagi.'),
-            ),
+            SnackBar(content: Text(AppStrings.of(context, listen: false).captureFailed)),
           );
         }
       }
@@ -570,31 +573,32 @@ class _CaptureScreenState extends State<CaptureScreen>
   }
 
   Future<void> _pickFromFallbackCamera() async {
+    if (_isPickingImage || _isCapturing) return;
+    _isPickingImage = true;
     _isRouteCovered = true;
     _removeScanTourOverlay();
-    await _deactivateCamera();
     try {
+      await _deactivateCamera();
       final path = widget.onFallbackCamera != null
           ? await widget.onFallbackCamera!()
           : (await _picker.pickImage(
               source: ImageSource.camera,
               imageQuality: 85,
               maxWidth: 1920,
-            ))
-              ?.path;
+            ))?.path;
       if (path != null && mounted) {
         await _navigateToPreview(path);
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content:
-                Text('Akses kamera diperlukan. Aktifkan izin di pengaturan.'),
+          SnackBar(
+            content: Text(AppStrings.of(context, listen: false).cameraPermissionNeeded),
           ),
         );
       }
     } finally {
+      _isPickingImage = false;
       _isRouteCovered = false;
       if (mounted && _frozenCapturePath != null) {
         setState(() => _frozenCapturePath = null);
@@ -604,12 +608,13 @@ class _CaptureScreenState extends State<CaptureScreen>
   }
 
   Future<void> _pickFromGallery() async {
-    if (_isCapturing) return;
+    if (_isCapturing || _isPickingImage) return;
 
+    _isPickingImage = true;
     _isRouteCovered = true;
     _removeScanTourOverlay();
-    await _deactivateCamera();
     try {
+      await _deactivateCamera();
       final path = widget.onPickGallery != null
           ? await widget.onPickGallery!()
           : await pickMeatImageFromGallery(picker: _picker);
@@ -619,13 +624,13 @@ class _CaptureScreenState extends State<CaptureScreen>
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content:
-                Text('Tidak dapat mengakses galeri. Periksa izin aplikasi.'),
+          SnackBar(
+            content: Text(AppStrings.of(context, listen: false).galleryError),
           ),
         );
       }
     } finally {
+      _isPickingImage = false;
       _isRouteCovered = false;
       if (mounted && _frozenCapturePath != null) {
         setState(() => _frozenCapturePath = null);
@@ -643,8 +648,8 @@ class _CaptureScreenState extends State<CaptureScreen>
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Lampu kilat tidak didukung perangkat ini.'),
+          SnackBar(
+            content: Text(AppStrings.of(context, listen: false).flashUnsupported),
           ),
         );
       }
@@ -666,6 +671,8 @@ class _CaptureScreenState extends State<CaptureScreen>
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final colors = context.appColors;
     final previewWidget = _cameraStatus == CaptureCameraStatus.ready
         ? _cameraService.buildPreview(context)
         : null;
@@ -675,24 +682,31 @@ class _CaptureScreenState extends State<CaptureScreen>
     // menyala ulang otomatis setelah kembali dari Preview/Result, tombol utama
     // tetap AMBIL FOTO (nonaktif) agar tidak berkedip MULAI KAMERA /
     // MENYIAPKAN... di tengah animasi.
-    final isTransitionHold = _isResumingCamera ||
+    final isTransitionHold =
+        _isResumingCamera ||
         (_isCameraSessionStarted &&
             (_frozenCapturePath != null || _isRouteCovered));
-    final isCameraBusy = _isCapturing ||
+    final isCameraBusy =
+        _isCapturing ||
         _cameraStatus == CaptureCameraStatus.initializing ||
         isTransitionHold;
     final shutterLabel = isTransitionHold
-        ? 'AMBIL FOTO'
+        ? s.shutterReady
         : switch (_cameraStatus) {
-            CaptureCameraStatus.idle => 'MULAI KAMERA',
-            CaptureCameraStatus.initializing => 'MENYIAPKAN...',
-            _ => 'AMBIL FOTO',
+            CaptureCameraStatus.idle => s.shutterStart,
+            CaptureCameraStatus.initializing => s.shutterPreparing,
+            _ => s.shutterReady,
           };
+    final statusMessage = switch (_cameraError) {
+      _CameraErrorKind.unavailable => s.cameraUnavailable,
+      _CameraErrorKind.startFailed => s.cameraFailed,
+      null => null,
+    };
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: AppColors.bgCanvas,
+        backgroundColor: colors.bgCanvas,
         body: SingleChildScrollView(
           padding: const EdgeInsets.only(bottom: 24),
           child: Column(
@@ -722,7 +736,7 @@ class _CaptureScreenState extends State<CaptureScreen>
                         // sub-rute tanpa frame beku), jangan tampilkan spinner
                         // "Menyalakan kamera..." agar tidak berkedip.
                         suppressInitializingIndicator: _isResumingCamera,
-                        statusMessage: _cameraError,
+                        statusMessage: statusMessage,
                         onToggleFlash: _handleToggleFlash,
                         onTapFocus: _handleTapFocus,
                         onRequestPermission: () {
@@ -772,6 +786,7 @@ class _CaptureScreenState extends State<CaptureScreen>
   }
 
   Widget _buildCurvedHeader() {
+    final s = AppStrings.of(context);
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -799,7 +814,7 @@ class _CaptureScreenState extends State<CaptureScreen>
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'AMBIL ATAU PILIH FOTO',
+                  s.captureScreenTitle,
                   maxLines: 1,
                   style: AppTextStyles.headlineLgMobile.copyWith(
                     color: Colors.white,
@@ -810,7 +825,7 @@ class _CaptureScreenState extends State<CaptureScreen>
               ),
               const SizedBox(height: 3),
               Text(
-                'Arahkan kamera ke permukaan daging dengan pencahayaan merata.',
+                s.captureScreenSubtitle,
                 style: AppTextStyles.bodySm.copyWith(
                   color: Colors.white.withValues(alpha: 0.85),
                   fontSize: 12.5,

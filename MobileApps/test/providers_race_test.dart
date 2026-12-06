@@ -22,7 +22,7 @@ class _FakeHistoryRepository implements ClassificationRepository {
   int deleteAllCalls = 0;
   final List<int> deletedIds = [];
   Completer<({List<ClassificationResult> results, Failure? failure})>?
-      customGetAllCompleter;
+  customGetAllCompleter;
 
   _FakeHistoryRepository(this.rows);
 
@@ -43,7 +43,7 @@ class _FakeHistoryRepository implements ClassificationRepository {
 
   @override
   Future<({Failure? failure, List<ClassificationResult> results})>
-      getAll() async {
+  getAll() async {
     if (customGetAllCompleter != null) {
       return customGetAllCompleter!.future;
     }
@@ -53,8 +53,7 @@ class _FakeHistoryRepository implements ClassificationRepository {
   @override
   Future<({Failure? failure, ClassificationResult? result})> save(
     ClassificationResult result,
-  ) async =>
-      (result: result, failure: null);
+  ) async => (result: result, failure: null);
 }
 
 class _SlowOrNullClassifier implements MeatClassifierRepository {
@@ -65,6 +64,7 @@ class _SlowOrNullClassifier implements MeatClassifierRepository {
   Future<({PredictionOutput? output, Failure? failure})> classify({
     required String imagePath,
     PredictionModelType modelType = PredictionModelType.svm,
+    String? meatType,
     CancellationSignal? cancellation,
   }) async {
     if (gate != null) {
@@ -91,8 +91,7 @@ class _StubStorage implements ImageStorageRepository {
   @override
   Future<({Failure? failure, String? path})> saveScanImage(
     String sourcePath,
-  ) async =>
-      (path: '/tmp/copied.jpg', failure: null);
+  ) async => (path: '/tmp/copied.jpg', failure: null);
 }
 
 class _DelayedFtueRepository implements FtuePreferencesRepository {
@@ -120,9 +119,7 @@ ClassificationResult _sampleRow(int id) {
 }
 
 void main() {
-  test(
-      'HistoryProvider mengembalikan List.unmodifiable, menghapus per-ID tanpa deleteAll, dan me-reset errorMessage',
-      () async {
+  test('HistoryProvider mengembalikan List.unmodifiable, menghapus per-ID tanpa deleteAll, dan me-reset errorMessage', () async {
     final repo = _FakeHistoryRepository([_sampleRow(1), _sampleRow(2)]);
     final provider = HistoryProvider(repository: repo);
 
@@ -149,25 +146,26 @@ void main() {
     expect(provider.items, isEmpty);
   });
 
-  test('HistoryProvider mengabaikan hasil loadHistory() yang usang setelah delete',
-      () async {
-    final completer =
-        Completer<({List<ClassificationResult> results, Failure? failure})>();
-    final repo = _FakeHistoryRepository([_sampleRow(10)])
-      ..customGetAllCompleter = completer;
-    final provider = HistoryProvider(repository: repo);
+  test(
+    'HistoryProvider mengabaikan hasil loadHistory() yang usang setelah delete',
+    () async {
+      final completer =
+          Completer<({List<ClassificationResult> results, Failure? failure})>();
+      final repo = _FakeHistoryRepository([_sampleRow(10)])
+        ..customGetAllCompleter = completer;
+      final provider = HistoryProvider(repository: repo);
 
-    final slowLoad = provider.loadHistory();
-    await provider.deleteAll();
+      final slowLoad = provider.loadHistory();
+      await provider.deleteAll();
 
-    completer.complete((results: [_sampleRow(99)], failure: null));
-    await slowLoad;
+      completer.complete((results: [_sampleRow(99)], failure: null));
+      await slowLoad;
 
-    expect(provider.items, isEmpty);
-  });
+      expect(provider.items, isEmpty);
+    },
+  );
 
-  test('ScanProvider.selectImage membatalkan analisis aktif dan null outcome menghasilkan ScanState.error',
-      () async {
+  test('ScanProvider.selectImage membatalkan analisis aktif dan null outcome menghasilkan ScanState.error', () async {
     final repo = _FakeHistoryRepository(const []);
     final classifier = _SlowOrNullClassifier()
       ..gate = Completer<({PredictionOutput? output, Failure? failure})>();
@@ -205,21 +203,23 @@ void main() {
     expect(provider.scanState, ScanState.error);
   });
 
-  test('FtueProvider.load() yang lambat tidak menimpa mutasi pengguna',
-      () async {
-    final repo = _DelayedFtueRepository();
-    final provider = FtueProvider(repository: repo);
+  test(
+    'FtueProvider.load() yang lambat tidak menimpa mutasi pengguna',
+    () async {
+      final repo = _DelayedFtueRepository();
+      final provider = FtueProvider(repository: repo);
 
-    final slowLoad = provider.load();
-    await provider.completeHomeTour();
-    expect(provider.preferences.homeTourCompleted, isTrue);
+      final slowLoad = provider.load();
+      await provider.completeHomeTour();
+      expect(provider.preferences.homeTourCompleted, isTrue);
 
-    repo.loadCompleter.complete(
-      const FtuePreferences(enabled: true, homeTourCompleted: false),
-    );
-    await slowLoad;
+      repo.loadCompleter.complete(
+        const FtuePreferences(enabled: true, homeTourCompleted: false),
+      );
+      await slowLoad;
 
-    expect(provider.preferences.homeTourCompleted, isTrue);
-    expect(repo.savedSnapshots.last.homeTourCompleted, isTrue);
-  });
+      expect(provider.preferences.homeTourCompleted, isTrue);
+      expect(repo.savedSnapshots.last.homeTourCompleted, isTrue);
+    },
+  );
 }

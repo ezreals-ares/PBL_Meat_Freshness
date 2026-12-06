@@ -25,6 +25,7 @@ class ResultActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     return PressableScale(
       onTap: onTap,
       child: Container(
@@ -34,11 +35,11 @@ class ResultActionButton extends StatelessWidget {
           color: color,
           borderRadius: BorderRadius.circular(AppRadius.md),
           border: outlined
-              ? Border.all(color: AppColors.borderDefault, width: 1.2)
+              ? Border.all(color: colors.borderDefault, width: 1.2)
               : null,
           boxShadow: [
             outlined
-                ? AppShadows.softSm()
+                ? AppShadows.softSm(color: colors.shadowBase)
                 : AppShadows.glow(color, alpha: 0.34),
           ],
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import '../../core/cancellation.dart';
 import '../../core/failures.dart';
 import '../../domain/models/classification_result.dart';
@@ -16,12 +17,11 @@ enum ScanState { idle, imageSelected, processing, success, error }
 class ScanProvider extends ChangeNotifier {
   final AnalyzeMeatUseCase _analyzeMeatUseCase;
 
-  ScanProvider({
-    required this._analyzeMeatUseCase,
-  });
+  ScanProvider({required this._analyzeMeatUseCase});
 
   ScanState _scanState = ScanState.idle;
   String? _selectedImagePath;
+  String? _selectedMeatType;
   ClassificationResult? _currentResult;
   String? _errorMessage;
   CancellationSignal? _activeCancellation;
@@ -37,6 +37,7 @@ class ScanProvider extends ChangeNotifier {
   bool get isBusy => _isCheckingConnection || isProcessing;
   int get requestGeneration => _requestGeneration;
   String? get selectedImagePath => _selectedImagePath;
+  String? get selectedMeatType => _selectedMeatType;
   PredictionModelType get selectedModel => PredictionModelType.svm;
   ClassificationResult? get currentResult => _currentResult;
   String? get errorMessage => _errorMessage;
@@ -63,6 +64,7 @@ class ScanProvider extends ChangeNotifier {
     _requestGeneration++;
     _isCheckingConnection = false;
     _selectedImagePath = path;
+    _selectedMeatType = null;
     _scanState = ScanState.imageSelected;
     _errorMessage = null;
     _safeNotifyListeners();
@@ -75,8 +77,18 @@ class ScanProvider extends ChangeNotifier {
     _requestGeneration++;
     _isCheckingConnection = false;
     _selectedImagePath = null;
+    _selectedMeatType = null;
     _scanState = ScanState.idle;
     _errorMessage = null;
+    _safeNotifyListeners();
+  }
+
+  /// Set jenis daging untuk permintaan klasifikasi; `null` berarti opsional.
+  void selectMeatType(String? meatType) {
+    final trimmed = meatType?.trim();
+    final normalized = trimmed == null || trimmed.isEmpty ? null : trimmed;
+    if (_selectedMeatType == normalized) return;
+    _selectedMeatType = normalized;
     _safeNotifyListeners();
   }
 
@@ -96,10 +108,12 @@ class ScanProvider extends ChangeNotifier {
     final outcome = await _analyzeMeatUseCase(
       sourceImagePath: _selectedImagePath!,
       modelType: PredictionModelType.svm,
+      meatType: _selectedMeatType,
       cancellation: signal,
     );
 
-    final isStale = _isDisposed ||
+    final isStale =
+        _isDisposed ||
         !identical(_activeCancellation, signal) ||
         generation != _requestGeneration;
     if (identical(_activeCancellation, signal)) {
@@ -110,8 +124,9 @@ class ScanProvider extends ChangeNotifier {
     }
 
     if (outcome.failure is CancelledFailure || signal.isCancelled) {
-      _scanState =
-          _selectedImagePath != null ? ScanState.imageSelected : ScanState.idle;
+      _scanState = _selectedImagePath != null
+          ? ScanState.imageSelected
+          : ScanState.idle;
       _errorMessage = null;
     } else if (outcome.failure != null) {
       _errorMessage = outcome.failure!.message;
@@ -134,8 +149,9 @@ class ScanProvider extends ChangeNotifier {
     _activeCancellation = null;
     _requestGeneration++;
     _isCheckingConnection = false;
-    _scanState =
-        _selectedImagePath != null ? ScanState.imageSelected : ScanState.idle;
+    _scanState = _selectedImagePath != null
+        ? ScanState.imageSelected
+        : ScanState.idle;
     _errorMessage = null;
     _safeNotifyListeners();
   }
@@ -147,6 +163,7 @@ class ScanProvider extends ChangeNotifier {
     _requestGeneration++;
     _isCheckingConnection = false;
     _selectedImagePath = null;
+    _selectedMeatType = null;
     _currentResult = null;
     _scanState = ScanState.idle;
     _errorMessage = null;

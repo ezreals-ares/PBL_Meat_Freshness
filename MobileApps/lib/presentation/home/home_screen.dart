@@ -3,14 +3,16 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../capture/scan_flow_helper.dart';
+import '../l10n/app_strings.dart';
 import '../providers/server_health_provider.dart';
 import '../settings/settings_screen.dart';
 import '../theme/theme.dart';
+import '../widgets/guide_and_about_cards.dart';
 import '../widgets/safety_notice_card.dart';
 import 'widgets/home_hero_card.dart';
 import 'widgets/home_section_cards.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   /// Dipanggil oleh ShellScreen untuk navigasi ke tab lain (0=Beranda, 1=Pindai, 2=Riwayat).
   final void Function(int tabIndex)? onNavigateToTab;
   final GlobalKey? startCheckKey;
@@ -28,13 +30,24 @@ class HomeScreen extends StatelessWidget {
   });
 
   @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  bool _isPickingGallery = false;
+
+  @override
   Widget build(BuildContext context) {
     final serverHealth = Provider.of<ServerHealthProvider?>(context);
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: Theme.of(context).brightness == Brightness.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: AppColors.bgCanvas,
+        backgroundColor: colors.bgCanvas,
         body: SafeArea(
           bottom: false,
           child: RefreshIndicator(
@@ -42,6 +55,7 @@ class HomeScreen extends StatelessWidget {
               await serverHealth?.checkHealth();
             },
             color: AppColors.primary,
+            backgroundColor: colors.bgSurface,
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.only(bottom: 32),
@@ -58,21 +72,23 @@ class HomeScreen extends StatelessWidget {
                       children: [
                         const SizedBox(height: AppSpacing.md),
                         HomeHeroCard(
-                          startCheckKey: startCheckKey,
-                          onStartCheck: () => onNavigateToTab?.call(1),
+                          startCheckKey: widget.startCheckKey,
+                          onStartCheck: () => widget.onNavigateToTab?.call(1),
                         ),
                         const SizedBox(height: AppSpacing.lg),
-                        _buildSectionHeader(title: 'Aksi Cepat'),
+                        _buildSectionHeader(s.sectionQuickActions),
                         const SizedBox(height: 12),
                         _buildQuickActions(context),
                         const SizedBox(height: AppSpacing.lg),
-                        _buildSectionHeader(title: 'Panduan & Keamanan'),
+                        _buildSectionHeader(s.sectionGuideSafety),
                         const SizedBox(height: 12),
-                        const StorageRecommendationCard(),
+                        // Panduan foto memakai widget bersama Pengaturan;
+                        // kartu "MeatFresh AI" kini hanya tampil di Pengaturan.
+                        const PhotoGuideCard(),
                         const SizedBox(height: 12),
-                        const SafetyNoticeCard(
-                          title: 'Catatan Keamanan Pangan',
-                          message: 'Aplikasi ini membantu, namun tidak menggantikan INSPEKSI KEAMANAN PANGAN resmi. Selalu cek bau, tekstur, dan suhu penyimpanan.',
+                        SafetyNoticeCard(
+                          title: s.disclaimerTitle,
+                          message: s.disclaimerMessage,
                         ),
                       ],
                     ),
@@ -90,6 +106,8 @@ class HomeScreen extends StatelessWidget {
     BuildContext context,
     ServerHealthProvider? serverHealth,
   ) {
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.margin,
@@ -135,9 +153,9 @@ class HomeScreen extends StatelessWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        'Selamat Datang',
+                        s.greeting,
                         style: AppTextStyles.labelMd.copyWith(
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                           fontWeight: FontWeight.w600,
                         ),
                         maxLines: 1,
@@ -151,7 +169,7 @@ class HomeScreen extends StatelessWidget {
                 const SizedBox(height: 1),
                 Text(
                   'MEATFRESH AI',
-                  style: AppTextStyles.headlineSm.copyWith(
+                  style: context.appText.headlineSm.copyWith(
                     fontSize: 19,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.2,
@@ -163,15 +181,15 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
           HomeIconCircleAction(
-            key: settingsButtonKey,
+            key: widget.settingsButtonKey,
             icon: Icons.settings_rounded,
-            tooltip: 'Pengaturan',
+            tooltip: s.settingsTooltip,
             onTap: () async {
               await Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const SettingsScreen()),
               );
-              onReturnedFromSettings?.call();
+              widget.onReturnedFromSettings?.call();
             },
           ),
         ],
@@ -184,28 +202,25 @@ class HomeScreen extends StatelessWidget {
   /// `ServerHealthProvider` bersifat opsional agar HomeScreen tetap dapat
   /// dirender pada widget test terisolasi tanpa provider.
   Widget _buildServerStatusBadge(ServerHealthProvider? serverHealth) {
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
     final isOnline = serverHealth?.isOnline ?? false;
     final isChecking = serverHealth?.isChecking ?? false;
 
     final (backgroundColor, dotColor, textColor, label) = isOnline
         ? (
-            AppColors.statusFreshSoft,
+            colors.statusFreshSoft,
             AppColors.statusFresh,
-            AppColors.statusFreshInk,
-            'ONLINE',
+            colors.statusFreshInk,
+            s.statusOnline,
           )
         : isChecking
-        ? (
-            AppColors.accentSoft,
-            AppColors.amberInk,
-            AppColors.amberInk,
-            'CEK...',
-          )
+        ? (colors.accentSoft, colors.amberInk, colors.amberInk, s.statusChecking)
         : (
-            AppColors.statusSpoiledSoft,
+            colors.statusSpoiledSoft,
             AppColors.statusSpoiled,
-            AppColors.statusSpoiledInk,
-            'OFFLINE',
+            colors.statusSpoiledInk,
+            s.statusOffline,
           );
 
     return GestureDetector(
@@ -251,62 +266,64 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildSectionHeader({required String title}) {
+  Widget _buildSectionHeader(String title) {
     return Text(
       title,
-      style: AppTextStyles.headlineSm.copyWith(fontSize: 17),
+      style: context.appText.headlineSm.copyWith(fontSize: 17),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
   }
 
   Future<void> _handleDirectUploadFromGallery(BuildContext context) async {
+    if (_isPickingGallery) return;
+    _isPickingGallery = true;
     try {
-      final path = onPickGallery != null
-          ? await onPickGallery!()
+      final path = widget.onPickGallery != null
+          ? await widget.onPickGallery!()
           : await pickMeatImageFromGallery();
       if (path != null && context.mounted) {
         await openMeatPreviewAndAnalyze(
           context,
           path,
-          onScanAgain: () => onNavigateToTab?.call(1),
+          onScanAgain: () => widget.onNavigateToTab?.call(1),
         );
       }
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Tidak dapat mengakses galeri. Periksa izin aplikasi.',
-            ),
-          ),
+          SnackBar(content: Text(AppStrings.of(context, listen: false).galleryError)),
         );
       }
+    } finally {
+      _isPickingGallery = false;
     }
   }
 
   Widget _buildQuickActions(BuildContext context) {
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
     return Row(
       children: [
         Expanded(
           child: QuickFeatureCard(
-            title: 'RIWAYAT',
-            subtitle: 'SEMUA SCAN',
+            title: s.quickHistoryTitle,
+            subtitle: s.quickHistorySubtitle,
             icon: Icons.history_rounded,
-            bannerColor: AppColors.secondaryFixed,
+            bannerColor: colors.secondaryFixed,
             iconBgColor: AppColors.secondary,
             iconColor: Colors.white,
             accentDotColor: AppColors.tertiary,
-            onTap: () => onNavigateToTab?.call(2),
+            onTap: () => widget.onNavigateToTab?.call(2),
           ),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: QuickFeatureCard(
-            title: 'UNGGAH',
-            subtitle: 'DARI GALERI',
+            title: s.quickUploadTitle,
+            subtitle: s.quickUploadSubtitle,
             icon: Icons.photo_library_rounded,
-            bannerColor: AppColors.accentSoft,
+            bannerColor: colors.accentSoft,
             iconBgColor: AppColors.accent,
             iconColor: AppColors.onAccent,
             accentDotColor: AppColors.primary,

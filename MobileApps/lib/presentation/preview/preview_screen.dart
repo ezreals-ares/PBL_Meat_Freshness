@@ -1,12 +1,16 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
+import '../l10n/app_strings.dart';
 import '../providers/scan_provider.dart';
 import '../theme/theme.dart';
 import '../widgets/curved_app_bar.dart';
 import '../widgets/loading_overlay.dart';
 import '../widgets/pressable_scale.dart';
+import 'widgets/meat_type_selector.dart';
 
 class PreviewScreen extends StatelessWidget {
   final String imagePath;
@@ -23,6 +27,8 @@ class PreviewScreen extends StatelessWidget {
     final scanProvider = context.watch<ScanProvider>();
     final isBusy = scanProvider.isBusy;
     final isCheckingConnection = scanProvider.isCheckingConnection;
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
 
     return PopScope(
       canPop: !isBusy,
@@ -35,104 +41,126 @@ class PreviewScreen extends StatelessWidget {
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: Scaffold(
-        backgroundColor: AppColors.bgCanvas,
-        body: Column(
-          children: [
-            _buildTopBar(context),
-            // Ruang gambar yang bersih & luas
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.margin,
-                  AppSpacing.md,
-                  AppSpacing.margin,
-                  AppSpacing.md,
-                ),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.bgSurface,
-                    borderRadius: BorderRadius.circular(AppRadius.xl),
-                    boxShadow: [AppShadows.softCard()],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.xl),
-                    child: Image.file(
-                      File(imagePath),
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      height: double.infinity,
-                      cacheWidth: 1080,
-                      errorBuilder: (ctx, err, st) => Container(
-                        color: AppColors.surfaceContainer,
-                        child: const Center(
-                          child: Icon(
-                            Icons.broken_image_rounded,
-                            size: 56,
-                            color: AppColors.textTertiary,
+          backgroundColor: colors.bgCanvas,
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              // Batasi tinggi panel kontrol agar pratinjau foto tetap terlihat
+              // dan panel tetap bisa di-scroll saat keyboard terbuka
+              // (mis. ketika kolom nama daging `Custom` difokuskan).
+              final maxControlSheetHeight = constraints.maxHeight * 0.66;
+
+              return Column(
+                children: [
+                  _buildTopBar(context),
+                  // Ruang gambar yang bersih & luas
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.margin,
+                        AppSpacing.md,
+                        AppSpacing.margin,
+                        AppSpacing.md,
+                      ),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: colors.bgSurface,
+                          borderRadius: BorderRadius.circular(AppRadius.xl),
+                          boxShadow: [AppShadows.softCard(color: colors.shadowBase)],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(AppRadius.xl),
+                          child: Image.file(
+                            File(imagePath),
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            height: double.infinity,
+                            cacheWidth: 1080,
+                            errorBuilder: (ctx, err, st) => Container(
+                              color: colors.surfaceContainer,
+                              child: Icon(
+                                Icons.broken_image_rounded,
+                                size: 56,
+                                color: colors.textTertiary,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-            ),
-            // Floating bottom control sheet (Terinspirasi Screen 3 Design Guide)
-            Container(
-              decoration: BoxDecoration(
-                color: AppColors.bgSurface,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(AppRadius.xl),
-                ),
-                border: const Border(
-                  top: BorderSide(color: AppColors.borderSubtle, width: 1),
-                ),
-                boxShadow: [AppShadows.navBar()],
-              ),
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.margin,
-                    18,
-                    AppSpacing.margin,
-                    16,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _GoldenPrimaryButton(
-                        text: isCheckingConnection
-                            ? 'MEMERIKSA KONEKSI...'
-                            : 'ANALISIS DAGING',
-                        icon: Icons.science_rounded,
-                        isLoading: isCheckingConnection,
-                        onPressed: isBusy ? null : onAnalyze,
+                  // Floating bottom control sheet (Terinspirasi Screen 3 Design Guide)
+                  Container(
+                    decoration: BoxDecoration(
+                      color: colors.bgSurface,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(AppRadius.xl),
                       ),
-                      const SizedBox(height: 10),
-                      _SecondaryGhostButton(
-                        text: 'PILIH FOTO LAIN',
-                        icon: Icons.photo_library_outlined,
-                        onPressed: isBusy
-                            ? null
-                            : () => Navigator.of(context).pop(),
+                      border: Border(
+                        top: BorderSide(
+                          color: colors.borderSubtle,
+                          width: 1,
+                        ),
                       ),
-                    ],
+                      boxShadow: [AppShadows.navBar()],
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: maxControlSheetHeight,
+                        ),
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.margin,
+                            18,
+                            AppSpacing.margin,
+                            16,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              MeatTypeSelector(
+                                selectedMeatType: scanProvider.selectedMeatType,
+                                enabled: !isBusy,
+                                onChanged: scanProvider.selectMeatType,
+                              ),
+                              const SizedBox(height: 12),
+                              _GoldenPrimaryButton(
+                                text: isCheckingConnection
+                                    ? s.checkingConnection
+                                    : s.analyzeMeat,
+                                icon: Icons.science_rounded,
+                                isLoading: isCheckingConnection,
+                                onPressed: isBusy ? null : onAnalyze,
+                              ),
+                              const SizedBox(height: 10),
+                              _SecondaryGhostButton(
+                                text: s.chooseOtherPhoto,
+                                icon: Icons.photo_library_outlined,
+                                onPressed: isBusy
+                                    ? null
+                                    : () => Navigator.of(context).pop(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ),
-          ],
+                ],
+              );
+            },
+          ),
         ),
-      ),
       ),
     );
   }
 
   Widget _buildTopBar(BuildContext context) {
+    final s = AppStrings.of(context);
     return CurvedAppBar(
-      title: 'PRATINJAU FOTO',
+      title: s.previewTitle,
       onBack: () => Navigator.of(context).pop(),
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -141,7 +169,7 @@ class PreviewScreen extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.full),
         ),
         child: Text(
-          'SIAP PINDAI',
+          s.readyToScan,
           style: AppTextStyles.labelSm.copyWith(
             color: Colors.white,
             fontSize: 10,
@@ -242,22 +270,23 @@ class _SecondaryGhostButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     return SizedBox(
       height: 48,
       child: OutlinedButton.icon(
         onPressed: onPressed,
-        icon: Icon(icon, size: 19, color: AppColors.textPrimary),
+        icon: Icon(icon, size: 19, color: colors.textPrimary),
         label: Text(
           text,
           style: AppTextStyles.labelMd.copyWith(
-            color: AppColors.textPrimary,
+            color: colors.textPrimary,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.4,
           ),
         ),
         style: OutlinedButton.styleFrom(
-          backgroundColor: AppColors.bgCanvas,
-          side: const BorderSide(color: AppColors.borderDefault, width: 1.2),
+          backgroundColor: colors.bgCanvas,
+          side: BorderSide(color: colors.borderDefault, width: 1.2),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.md),
           ),

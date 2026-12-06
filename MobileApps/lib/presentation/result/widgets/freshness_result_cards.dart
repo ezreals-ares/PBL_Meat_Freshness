@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants.dart';
 import '../../../domain/models/classification_result.dart';
+import '../../l10n/app_strings.dart';
 import '../../theme/result_ui_ext.dart';
 import '../../theme/theme.dart';
 
@@ -14,6 +15,7 @@ class VerdictCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = result.statusColor;
     final fg = result.statusOnColor;
+    final s = AppStrings.of(context);
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -42,7 +44,7 @@ class VerdictCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'HASIL ANALISIS',
+                      s.analysisResultTitle,
                       style: AppTextStyles.labelSm.copyWith(
                         color: fg.withValues(alpha: 0.82),
                         letterSpacing: 1.2,
@@ -50,7 +52,7 @@ class VerdictCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      result.displayName,
+                      s.labelName(result.result),
                       style: AppTextStyles.headlineLgMobile.copyWith(
                         color: fg,
                         fontSize: 23,
@@ -70,7 +72,7 @@ class VerdictCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             child: Text(
-              result.statusAdvice,
+              s.statusAdvice(result.result),
               style: AppTextStyles.bodySm.copyWith(
                 color: fg,
                 fontSize: 12.5,
@@ -92,21 +94,23 @@ class ConfidenceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
     final confPercent = (result.confidence * 100).toInt();
     final confLabel = confPercent >= 85
-        ? 'OPTIMAL'
+        ? s.confidenceOptimal
         : confPercent >= 50
-            ? 'SEDANG'
-            : 'RENDAH';
+            ? s.confidenceMedium
+            : s.confidenceLow;
     final clampedConf = result.confidence.clamp(0.0, 1.0);
 
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.bgSurface,
+        color: colors.bgSurface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.borderSubtle, width: 1),
-        boxShadow: [AppShadows.softSm()],
+        border: Border.all(color: colors.borderSubtle, width: 1),
+        boxShadow: [AppShadows.softSm(color: colors.shadowBase)],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -129,8 +133,9 @@ class ConfidenceCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'KEPERCAYAAN: ${result.confidencePercent}',
+                  s.confidenceTitle(result.confidencePercent),
                   style: AppTextStyles.labelLg.copyWith(
+                    color: colors.textPrimary,
                     fontWeight: FontWeight.w800,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -158,7 +163,7 @@ class ConfidenceCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.full),
             child: Container(
               height: 14,
-              color: AppColors.surfaceContainer,
+              color: colors.surfaceContainer,
               alignment: Alignment.centerLeft,
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: clampedConf),
@@ -187,9 +192,9 @@ class ConfidenceCard extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    '0% TIDAK PASTI',
+                    s.confidenceScaleLow,
                     style: AppTextStyles.labelSm.copyWith(
-                      color: AppColors.textTertiary,
+                      color: colors.textTertiary,
                       fontSize: 10,
                     ),
                   ),
@@ -200,9 +205,9 @@ class ConfidenceCard extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    '50% SEDANG',
+                    s.confidenceScaleMid,
                     style: AppTextStyles.labelSm.copyWith(
-                      color: AppColors.textTertiary,
+                      color: colors.textTertiary,
                       fontSize: 10,
                     ),
                   ),
@@ -214,9 +219,9 @@ class ConfidenceCard extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,
                   child: Text(
-                    '100% PASTI',
+                    s.confidenceScaleHigh,
                     style: AppTextStyles.labelSm.copyWith(
-                      color: AppColors.textTertiary,
+                      color: colors.textTertiary,
                       fontSize: 10,
                     ),
                   ),
@@ -238,6 +243,8 @@ class ProbabilitiesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
     const orderedKeys = ['fresh', 'half_fresh', 'spoiled'];
     final entries = <MapEntry<String, double>>[
       for (final key in orderedKeys)
@@ -249,25 +256,26 @@ class ProbabilitiesCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.bgSurface,
+        color: colors.bgSurface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.borderSubtle, width: 1),
-        boxShadow: [AppShadows.softSm()],
+        border: Border.all(color: colors.borderSubtle, width: 1),
+        boxShadow: [AppShadows.softSm(color: colors.shadowBase)],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'DISTRIBUSI PROBABILITAS',
+            s.probabilityDistribution,
             style: AppTextStyles.labelMd.copyWith(
-              color: AppColors.textSecondary,
+              color: colors.textSecondary,
               letterSpacing: 0.8,
             ),
           ),
           const SizedBox(height: 14),
           ...entries.map((entry) {
-            final label = AppConstants.labelDisplayNames[entry.key] ??
-                entry.key.toUpperCase();
+            final label = AppConstants.labelDisplayNames.containsKey(entry.key)
+                ? s.labelName(entry.key)
+                : entry.key.toUpperCase();
             final pct = (entry.value * 100).clamp(0.0, 100.0);
             final barColor = switch (entry.key) {
               'fresh' => AppColors.statusFresh,
@@ -287,14 +295,14 @@ class ProbabilitiesCard extends StatelessWidget {
                       Text(
                         label,
                         style: AppTextStyles.labelSm.copyWith(
-                          color: AppColors.textPrimary,
+                          color: colors.textPrimary,
                         ),
                       ),
                       Text(
                         '${pct.toStringAsFixed(1)}%',
                         style: AppTextStyles.labelSm.copyWith(
                           fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
+                          color: colors.textPrimary,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
@@ -305,7 +313,7 @@ class ProbabilitiesCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(AppRadius.full),
                     child: Container(
                       height: 8,
-                      color: AppColors.surfaceContainer,
+                      color: colors.surfaceContainer,
                       alignment: Alignment.centerLeft,
                       child: FractionallySizedBox(
                         widthFactor: entry.value.clamp(0.0, 1.0),

@@ -69,13 +69,17 @@ class EmptyHistoryIllustration extends StatelessWidget {
       width: 120,
       height: 100,
       child: CustomPaint(
-        painter: _EmptyHistoryPainter(),
+        painter: _EmptyHistoryPainter(colors: context.appColors),
       ),
     );
   }
 }
 
 class _EmptyHistoryPainter extends CustomPainter {
+  final AppSurfaceColors colors;
+
+  const _EmptyHistoryPainter({required this.colors});
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
@@ -85,7 +89,7 @@ class _EmptyHistoryPainter extends CustomPainter {
     canvas.drawCircle(
       Offset(w * 0.5, h * 0.52),
       h * 0.42,
-      Paint()..color = AppColors.primarySoft,
+      Paint()..color = colors.primarySoft,
     );
 
     // Decorative aqua dot & golden sun
@@ -120,7 +124,7 @@ class _EmptyHistoryPainter extends CustomPainter {
 
     // Document lines
     final linePaint = Paint()
-      ..color = AppColors.surfaceContainerHighest
+      ..color = colors.surfaceContainerHighest
       ..strokeWidth = 4
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(Offset(w * 0.36, h * 0.40), Offset(w * 0.58, h * 0.40), linePaint);
@@ -141,5 +145,6 @@ class _EmptyHistoryPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _EmptyHistoryPainter oldDelegate) =>
+      oldDelegate.colors != colors;
 }

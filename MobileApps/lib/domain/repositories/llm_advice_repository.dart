@@ -1,3 +1,4 @@
+import '../../core/cancellation.dart';
 import '../../core/failures.dart';
 import '../models/llm_advice.dart';
 
@@ -10,5 +11,6 @@ abstract interface class LlmAdviceRepository {
     required double confidence,
     String? meatType,
     String? question,
+    CancellationSignal? cancellation,
   });
 }

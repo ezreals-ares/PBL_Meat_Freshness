@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../l10n/app_strings.dart';
 import '../../theme/theme.dart';
 
 /// Kartu preview foto spesimen yang dipakai pada tampilan hasil maupun penolakan non-daging.
@@ -8,32 +9,37 @@ import '../../theme/theme.dart';
 class ResultImagePreview extends StatelessWidget {
   final String imagePath;
   final String? meatType;
-  final String badgeText;
-  final String captionTitle;
+
+  /// Override opsional; bila `null` memakai teks terlokalisasi.
+  final String? badgeText;
+
+  /// Override opsional; bila `null` memakai teks terlokalisasi.
+  final String? captionTitle;
   final String? specimenText;
 
   const ResultImagePreview({
     super.key,
     required this.imagePath,
     this.meatType,
-    this.badgeText = 'PINDAI PERMUKAAN SELESAI',
-    this.captionTitle = 'SPESIMEN TERIDENTIFIKASI',
+    this.badgeText,
+    this.captionTitle,
     this.specimenText,
   });
 
-  String get _resolvedTitle =>
-      specimenText ?? meatType?.toUpperCase() ?? 'SAMPEL DAGING';
+  String _resolvedTitle(BuildContext context) =>
+      specimenText ??
+      meatType?.toUpperCase() ??
+      AppStrings.of(context).previewSpecimenFallback;
 
   void _openFullScreenImage(BuildContext context) {
+    final title = _resolvedTitle(context);
     Navigator.of(context).push(
       PageRouteBuilder<void>(
         opaque: true,
         transitionDuration: const Duration(milliseconds: 220),
         reverseTransitionDuration: const Duration(milliseconds: 180),
-        pageBuilder: (_, _, _) => _FullScreenImageViewer(
-          imagePath: imagePath,
-          title: _resolvedTitle,
-        ),
+        pageBuilder: (_, _, _) =>
+            _FullScreenImageViewer(imagePath: imagePath, title: title),
         transitionsBuilder: (_, animation, _, child) => FadeTransition(
           opacity: CurvedAnimation(
             parent: animation,
@@ -47,13 +53,19 @@ class ResultImagePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
+    final resolvedBadge = badgeText ?? s.previewBadgeDone;
+    final resolvedCaption = captionTitle ?? s.previewCaptionSpecimen;
+    final resolvedTitle = _resolvedTitle(context);
+
     return GestureDetector(
       onTap: () => _openFullScreenImage(context),
       child: Container(
         decoration: BoxDecoration(
-          color: AppColors.bgSurface,
+          color: colors.bgSurface,
           borderRadius: BorderRadius.circular(AppRadius.xl),
-          boxShadow: [AppShadows.softCard()],
+          boxShadow: [AppShadows.softCard(color: colors.shadowBase)],
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -67,12 +79,12 @@ class ResultImagePreview extends StatelessWidget {
                   fit: BoxFit.cover,
                   cacheWidth: 1080,
                   errorBuilder: (ctx, err, st) => Container(
-                    color: AppColors.surfaceContainer,
-                    child: const Center(
+                    color: colors.surfaceContainer,
+                    child: Center(
                       child: Icon(
                         Icons.broken_image_rounded,
                         size: 56,
-                        color: AppColors.textTertiary,
+                        color: colors.textTertiary,
                       ),
                     ),
                   ),
@@ -86,7 +98,9 @@ class ResultImagePreview extends StatelessWidget {
                         colors: [
                           Colors.black.withValues(alpha: 0.08),
                           Colors.transparent,
-                          AppColors.textPrimary.withValues(alpha: 0.72),
+                          Theme.of(context).brightness == Brightness.dark
+                              ? Colors.black.withValues(alpha: 0.72)
+                              : AppColors.textPrimary.withValues(alpha: 0.72),
                         ],
                         stops: const [0.0, 0.45, 1.0],
                       ),
@@ -115,7 +129,7 @@ class ResultImagePreview extends StatelessWidget {
                         ),
                         const SizedBox(width: 5),
                         Text(
-                          badgeText,
+                          resolvedBadge,
                           style: AppTextStyles.labelSm.copyWith(
                             color: AppColors.textPrimary,
                             fontSize: 10,
@@ -151,7 +165,7 @@ class ResultImagePreview extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        captionTitle,
+                        resolvedCaption,
                         style: AppTextStyles.labelSm.copyWith(
                           color: Colors.white.withValues(alpha: 0.85),
                           letterSpacing: 1.4,
@@ -160,7 +174,7 @@ class ResultImagePreview extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        _resolvedTitle,
+                        resolvedTitle,
                         style: AppTextStyles.headlineSm.copyWith(
                           color: Colors.white,
                           fontSize: 19,
@@ -240,9 +254,9 @@ class _FullScreenImageViewer extends StatelessWidget {
                         child: InkWell(
                           customBorder: const CircleBorder(),
                           onTap: () => Navigator.of(context).pop(),
-                          child: const Tooltip(
-                            message: 'Tutup',
-                            child: SizedBox(
+                          child: Tooltip(
+                            message: AppStrings.of(context).closeTooltip,
+                            child: const SizedBox(
                               width: 44,
                               height: 44,
                               child: Icon(
@@ -278,7 +292,7 @@ class _FullScreenImageViewer extends StatelessWidget {
                         borderRadius: BorderRadius.circular(AppRadius.full),
                       ),
                       child: Text(
-                        'Cubit untuk perbesar gambar',
+                        AppStrings.of(context).pinchToZoomHint,
                         style: AppTextStyles.labelSm.copyWith(
                           color: Colors.white.withValues(alpha: 0.9),
                           fontSize: 11,

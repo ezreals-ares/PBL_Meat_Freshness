@@ -6,6 +6,8 @@ import 'package:meatfresh_ai/presentation/providers/ftue_provider.dart';
 import 'package:meatfresh_ai/presentation/settings/settings_screen.dart';
 import 'package:meatfresh_ai/presentation/settings/widgets/settings_cards.dart';
 import 'package:meatfresh_ai/presentation/theme/theme.dart';
+import 'package:meatfresh_ai/presentation/widgets/guide_and_about_cards.dart';
+import 'package:meatfresh_ai/presentation/widgets/red_meat_notice.dart';
 import 'package:provider/provider.dart';
 
 class _MemoryFtueRepository implements FtuePreferencesRepository {
@@ -24,6 +26,7 @@ Widget _buildTestApp({
   FtueProvider? ftueProvider,
   Future<({bool cameraGranted, bool galleryGranted})> Function()?
   loadPermissions,
+  Future<({bool camera, bool gallery})> Function()? loadPermanentlyDenied,
   Future<bool> Function()? onRequestCameraPermission,
   Future<bool> Function()? onOpenSystemSettings,
 }) {
@@ -33,6 +36,7 @@ Widget _buildTestApp({
       loadPermissions:
           loadPermissions ??
           () async => (cameraGranted: false, galleryGranted: true),
+      loadPermanentlyDenied: loadPermanentlyDenied,
       onRequestCameraPermission: onRequestCameraPermission,
       onOpenSystemSettings: onOpenSystemSettings,
     ),
@@ -80,10 +84,15 @@ void main() {
       expect(find.byType(FtueSettingsCard), findsOneWidget);
       expect(find.byType(PhotoGuideCard), findsOneWidget);
       expect(find.byType(AboutAppCard), findsOneWidget);
+      // Banner "Khusus daging merah" sudah dihapus dari kartu MeatFresh AI.
+      expect(find.byType(RedMeatNoticeCard), findsNothing);
+      expect(find.byKey(kSettingsRedMeatNoticeKey), findsNothing);
+      expect(find.text(kRedMeatScopeTitle), findsNothing);
       expect(
         find.text('Versi 1.0.0 • Support Vector Machine (SVM)'),
         findsOneWidget,
       );
+      expect(find.text('Disclaimer Keamanan Pangan'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -105,9 +114,15 @@ void main() {
           },
         ),
       );
+
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('IZINKAN'));
+      final permissionsCard = tester.widget<DevicePermissionsCard>(
+        find.byType(DevicePermissionsCard),
+      );
+      expect(permissionsCard.cameraGranted, isFalse);
+      expect(permissionsCard.galleryGranted, isTrue);
+      await tester.ensureVisible(find.text('IZINKAN').first);
       await tester.pumpAndSettle();
 
       expect(find.text('IZINKAN'), findsOneWidget);
@@ -122,6 +137,33 @@ void main() {
       await tester.tap(find.text('BUKA PENGATURAN SISTEM'));
       await tester.pumpAndSettle();
       expect(openedSystemSettings, isTrue);
+    },
+  );
+
+  testWidgets(
+    'SettingsScreen memberi panduan dan tombol pengaturan untuk izin permanen',
+    (WidgetTester tester) async {
+      setNarrowPhoneViewport(tester);
+      var openedSystemSettings = false;
+      await tester.pumpWidget(
+        _buildTestApp(
+          loadPermissions: () async =>
+              (cameraGranted: false, galleryGranted: true),
+          loadPermanentlyDenied: () async => (camera: true, gallery: false),
+          onOpenSystemSettings: () async {
+            openedSystemSettings = true;
+            return true;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Izin ditolak permanen'), findsOneWidget);
+      await tester.ensureVisible(find.text('BUKA PENGATURAN'));
+      await tester.tap(find.text('BUKA PENGATURAN'));
+      await tester.pumpAndSettle();
+      expect(openedSystemSettings, isTrue);
+      expect(tester.takeException(), isNull);
     },
   );
 

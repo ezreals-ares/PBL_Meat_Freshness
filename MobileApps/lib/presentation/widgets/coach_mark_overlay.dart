@@ -1,5 +1,8 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
+import '../l10n/app_strings.dart';
 import '../theme/theme.dart';
 
 /// Definisi satu langkah sorotan Coach Mark / tooltip FTUE.
@@ -40,7 +43,8 @@ class CoachMarkOverlay extends StatefulWidget {
   State<CoachMarkOverlay> createState() => _CoachMarkOverlayState();
 }
 
-class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
+class _CoachMarkOverlayState extends State<CoachMarkOverlay>
+    with WidgetsBindingObserver {
   final GlobalKey _overlayKey = GlobalKey();
   int _currentIndex = 0;
   Rect? _targetRect;
@@ -50,8 +54,22 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _resolveStep(_currentIndex);
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _resolveStep(_currentIndex);
     });
   }
 
@@ -78,12 +96,13 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
     return false;
   }
 
-  Future<void> _resolveStep(int index) async {
+  Future<void> _resolveStep(int index, {int stepDirection = 1}) async {
     if (!mounted || _isResolvingTarget) return;
     if (widget.steps.isEmpty || index >= widget.steps.length) {
       widget.onComplete();
       return;
     }
+    if (index < 0) return;
 
     _isResolvingTarget = true;
     try {
@@ -93,12 +112,13 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
       final safeBottom = screenSize.height - viewPadding.bottom - 12;
 
       var candidateIndex = index;
-      while (candidateIndex < widget.steps.length) {
+      while (candidateIndex >= 0 && candidateIndex < widget.steps.length) {
         final step = widget.steps[candidateIndex];
         final targetContext = step.targetKey.currentContext;
         if (targetContext != null && targetContext.mounted) {
           var measured = _measureTargetRect(step);
-          final needsScroll = measured == null ||
+          final needsScroll =
+              measured == null ||
               measured.isEmpty ||
               measured.top < safeTop ||
               measured.bottom > safeBottom;
@@ -124,7 +144,7 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
             return;
           }
         }
-        candidateIndex++;
+        candidateIndex += stepDirection;
       }
 
       if (mounted) {
@@ -149,8 +169,10 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
       return null;
     }
 
-    final topLeft =
-        targetRender.localToGlobal(Offset.zero, ancestor: overlayRender);
+    final topLeft = targetRender.localToGlobal(
+      Offset.zero,
+      ancestor: overlayRender,
+    );
     final rawRect = topLeft & targetRender.size;
     if (rawRect.isEmpty) return null;
 
@@ -172,68 +194,83 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
 
   void _handlePrevious() {
     if (_currentIndex <= 0) return;
-    _resolveStep(_currentIndex - 1);
+    _resolveStep(_currentIndex - 1, stepDirection: -1);
   }
 
   @override
   Widget build(BuildContext context) {
-    final currentStep = widget.steps.isNotEmpty &&
-            _currentIndex < widget.steps.length
+    final currentStep =
+        widget.steps.isNotEmpty && _currentIndex < widget.steps.length
         ? widget.steps[_currentIndex]
         : null;
     final targetRect = _targetRect;
     final hasTarget = targetRect != null && currentStep != null;
 
-    return Material(
-      key: _overlayKey,
-      type: MaterialType.transparency,
-      child: AnimatedOpacity(
-        opacity: hasTarget ? 1.0 : 0.0,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        child: !hasTarget
-            ? const SizedBox.expand()
-            : LayoutBuilder(
-                builder: (context, constraints) {
-                  final size = constraints.biggest;
-                  final viewPadding = MediaQuery.paddingOf(context);
-                  final safeTop = viewPadding.top + 12;
-                  final safeBottom = size.height - viewPadding.bottom - 12;
-
-                  return Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {},
-                        child: TweenAnimationBuilder<Rect?>(
-                          tween: RectTween(
-                            begin: _previousRect ?? targetRect,
-                            end: targetRect,
-                          ),
-                          duration: const Duration(milliseconds: 240),
-                          curve: Curves.easeOutCubic,
-                          builder: (context, animatedRect, _) {
-                            return CustomPaint(
-                              painter: _SpotlightBackdropPainter(
-                                spotlightRect: animatedRect ?? targetRect,
-                                borderRadius: currentStep.borderRadius,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      _buildTooltipOverlay(
-                        size: size,
-                        targetRect: targetRect,
-                        step: currentStep,
-                        safeTop: safeTop,
-                        safeBottom: safeBottom,
-                      ),
-                    ],
-                  );
-                },
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) widget.onSkip();
+      },
+      child: Semantics(
+        scopesRoute: true,
+        explicitChildNodes: true,
+        child: Material(
+          key: _overlayKey,
+          type: MaterialType.transparency,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ModalBarrier(
+                dismissible: false,
+                color: hasTarget
+                    ? Colors.transparent
+                    : Colors.black.withValues(alpha: 0.72),
               ),
+              if (hasTarget)
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final size = constraints.biggest;
+                    final viewPadding = MediaQuery.paddingOf(context);
+                    final safeTop = viewPadding.top + 12;
+                    final safeBottom = size.height - viewPadding.bottom - 12;
+
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {},
+                          child: TweenAnimationBuilder<Rect?>(
+                            tween: RectTween(
+                              begin: _previousRect ?? targetRect,
+                              end: targetRect,
+                            ),
+                            duration: const Duration(milliseconds: 240),
+                            curve: Curves.easeOutCubic,
+                            builder: (context, animatedRect, _) {
+                              return CustomPaint(
+                                painter: _SpotlightBackdropPainter(
+                                  spotlightRect: animatedRect ?? targetRect,
+                                  borderRadius: currentStep.borderRadius,
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        _buildTooltipOverlay(
+                          size: size,
+                          targetRect: targetRect,
+                          step: currentStep,
+                          safeTop: safeTop,
+                          safeBottom: safeBottom,
+                        ),
+                      ],
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -252,8 +289,10 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
     final clampedTargetTop = targetRect.top.clamp(safeTop, safeBottom);
     final clampedTargetBottom = targetRect.bottom.clamp(safeTop, safeBottom);
     final spaceAbove = math.max(0.0, clampedTargetTop - safeTop - arrowGap);
-    final spaceBelow =
-        math.max(0.0, safeBottom - clampedTargetBottom - arrowGap);
+    final spaceBelow = math.max(
+      0.0,
+      safeBottom - clampedTargetBottom - arrowGap,
+    );
 
     final placeBelow = spaceBelow >= 260 || spaceBelow >= spaceAbove;
     final preferredSpace = placeBelow ? spaceBelow : spaceAbove;
@@ -305,9 +344,7 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
                   pointUp: true,
                   arrowHeight: arrowHeight,
                 ),
-              Flexible(
-                child: _buildTooltipCard(step),
-              ),
+              Flexible(child: _buildTooltipCard(step)),
               if (hasRoomBesideTarget && !placeBelow)
                 _buildArrow(
                   arrowCenterX: arrowCenterX,
@@ -332,8 +369,10 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
     required bool pointUp,
     required double arrowHeight,
   }) {
-    final cardLeft =
-        math.max(horizontalMargin, (screenWidth - cardMaxWidth) / 2);
+    final cardLeft = math.max(
+      horizontalMargin,
+      (screenWidth - cardMaxWidth) / 2,
+    );
     final localArrowLeft = (arrowCenterX - cardLeft - 8)
         .clamp(14.0, math.max(14.0, cardMaxWidth - 30.0))
         .toDouble();
@@ -347,7 +386,10 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
             top: 0,
             child: CustomPaint(
               size: Size(16, arrowHeight),
-              painter: _TooltipArrowPainter(pointUp: pointUp),
+              painter: _TooltipArrowPainter(
+                pointUp: pointUp,
+                color: context.appColors.bgSurface,
+              ),
             ),
           ),
         ],
@@ -358,13 +400,15 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
   Widget _buildTooltipCard(CoachMarkStep step) {
     final isFirst = _currentIndex == 0;
     final isLast = _currentIndex + 1 >= widget.steps.length;
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
 
     return Container(
       key: const Key('coach_mark_card'),
       decoration: BoxDecoration(
-        color: AppColors.bgSurface,
+        color: colors.bgSurface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.borderSubtle, width: 1.2),
+        border: Border.all(color: colors.borderSubtle, width: 1.2),
         boxShadow: [AppShadows.softCard(color: Colors.black)],
       ),
       child: Padding(
@@ -379,14 +423,10 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: AppColors.accentSoft,
+                    color: colors.accentSoft,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(
-                    step.icon,
-                    size: 18,
-                    color: AppColors.amberInk,
-                  ),
+                  child: Icon(step.icon, size: 18, color: colors.amberInk),
                 ),
                 const SizedBox(width: 8),
                 Container(
@@ -395,13 +435,13 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.primarySoft,
+                    color: colors.primarySoft,
                     borderRadius: BorderRadius.circular(AppRadius.full),
                   ),
                   child: Text(
                     '${_currentIndex + 1} / ${widget.steps.length}',
                     style: AppTextStyles.labelSm.copyWith(
-                      color: AppColors.primaryDark,
+                      color: colors.primaryDark,
                       fontWeight: FontWeight.w800,
                       fontSize: 10.5,
                     ),
@@ -412,7 +452,7 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
                   key: const Key('coach_mark_skip_button'),
                   onPressed: widget.onSkip,
                   style: TextButton.styleFrom(
-                    foregroundColor: AppColors.textSecondary,
+                    foregroundColor: colors.textSecondary,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
                       vertical: 4,
@@ -421,9 +461,9 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   child: Text(
-                    'Lewati',
+                    s.coachSkip,
                     style: AppTextStyles.labelMd.copyWith(
-                      color: AppColors.textSecondary,
+                      color: colors.textSecondary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -442,14 +482,14 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
                       style: AppTextStyles.headlineSm.copyWith(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
+                        color: colors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       step.description,
                       style: AppTextStyles.bodySm.copyWith(
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                         fontSize: 12.5,
                         height: 1.42,
                       ),
@@ -475,7 +515,7 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
                         decoration: BoxDecoration(
                           color: active
                               ? AppColors.primary
-                              : AppColors.borderDefault,
+                              : colors.borderDefault,
                           borderRadius: BorderRadius.circular(AppRadius.full),
                         ),
                       );
@@ -487,7 +527,7 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
                   TextButton(
                     onPressed: _handlePrevious,
                     style: TextButton.styleFrom(
-                      foregroundColor: AppColors.textSecondary,
+                      foregroundColor: colors.textSecondary,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
                         vertical: 6,
@@ -496,10 +536,10 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     child: Text(
-                      'Kembali',
+                      s.coachBack,
                       style: AppTextStyles.labelMd.copyWith(
                         fontSize: 12,
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -524,7 +564,7 @@ class _CoachMarkOverlayState extends State<CoachMarkOverlay> {
                     ),
                   ),
                   child: Text(
-                    isLast ? widget.finishLabel : 'LANJUT',
+                    isLast ? widget.finishLabel : s.coachNext,
                     style: AppTextStyles.labelMd.copyWith(
                       fontSize: 12,
                       color: Colors.white,
@@ -559,7 +599,11 @@ class _SpotlightBackdropPainter extends CustomPainter {
       Radius.circular(borderRadius),
     );
     final holePath = Path()..addRRect(rrect);
-    final scrimPath = Path.combine(PathOperation.difference, screenPath, holePath);
+    final scrimPath = Path.combine(
+      PathOperation.difference,
+      screenPath,
+      holePath,
+    );
 
     canvas.drawPath(
       scrimPath,
@@ -584,8 +628,9 @@ class _SpotlightBackdropPainter extends CustomPainter {
 
 class _TooltipArrowPainter extends CustomPainter {
   final bool pointUp;
+  final Color color;
 
-  const _TooltipArrowPainter({required this.pointUp});
+  const _TooltipArrowPainter({required this.pointUp, required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -603,10 +648,10 @@ class _TooltipArrowPainter extends CustomPainter {
         ..lineTo(size.width, 0)
         ..close();
     }
-    canvas.drawPath(path, Paint()..color = AppColors.bgSurface);
+    canvas.drawPath(path, Paint()..color = color);
   }
 
   @override
   bool shouldRepaint(covariant _TooltipArrowPainter oldDelegate) =>
-      oldDelegate.pointUp != pointUp;
+      oldDelegate.pointUp != pointUp || oldDelegate.color != color;
 }

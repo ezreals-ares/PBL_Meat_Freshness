@@ -1,28 +1,29 @@
 import 'package:flutter/material.dart';
+
 import '../../../domain/models/classification_result.dart';
+import '../../l10n/app_strings.dart';
 import '../../theme/result_ui_ext.dart';
 import '../../theme/theme.dart';
 import 'ask_ai_section.dart';
-import 'result_action_button.dart';
 import 'result_image_preview.dart';
 
 /// Tampilan khusus saat backend menandai gambar sebagai objek non-daging (`isMeat == false`).
+///
+/// Widget ini hanya berisi konten yang dapat digulir. Tombol aksi
+/// (`AMBIL ULANG FOTO` & `SELESAI`) dipasang oleh [ResultScreen] pada bar aksi
+/// lengket di dasar layar agar selalu terlihat tanpa perlu menggulir.
 class NonMeatRejectionView extends StatelessWidget {
   final ClassificationResult result;
-  final VoidCallback? onScanAgain;
 
-  const NonMeatRejectionView({
-    super.key,
-    required this.result,
-    this.onScanAgain,
-  });
+  const NonMeatRejectionView({super.key, required this.result});
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final s = AppStrings.of(context);
     final reason = (result.rejectionReason?.trim().isNotEmpty ?? false)
         ? result.rejectionReason!.trim()
-        : 'Objek daging tidak terdeteksi dengan jelas pada gambar. '
-            'Arahkan kamera lebih dekat ke permukaan daging dengan pencahayaan cukup.';
+        : s.nonMeatDefaultReason;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -35,25 +36,25 @@ class NonMeatRejectionView extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: AppColors.tertiaryFixed,
+                color: colors.tertiaryFixed,
                 borderRadius: BorderRadius.circular(AppRadius.full),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.history_toggle_off_rounded,
                     size: 14,
-                    color: AppColors.tertiaryDark,
+                    color: colors.tertiaryInk,
                   ),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      'TIDAK DISIMPAN KE RIWAYAT',
+                      s.notSavedToHistory,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.labelSm.copyWith(
-                        color: AppColors.tertiaryDark,
+                        color: colors.tertiaryInk,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -64,25 +65,25 @@ class NonMeatRejectionView extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: AppColors.secondaryFixed,
+                color: colors.secondaryFixed,
                 borderRadius: BorderRadius.circular(AppRadius.full),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.memory_rounded,
                     size: 14,
-                    color: AppColors.secondaryDark,
+                    color: colors.secondaryDark,
                   ),
                   const SizedBox(width: 5),
                   Flexible(
                     child: Text(
-                      'MODEL: ${result.modelDisplayName}',
+                      s.modelPrefix(result.modelDisplayName),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.labelSm.copyWith(
-                        color: AppColors.secondaryDark,
+                        color: colors.secondaryDark,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -96,9 +97,9 @@ class NonMeatRejectionView extends StatelessWidget {
         ResultImagePreview(
           imagePath: result.imagePath,
           meatType: result.meatType,
-          badgeText: 'OBJEK TIDAK VALID',
-          captionTitle: 'STATUS VALIDASI',
-          specimenText: 'BUKAN OBJEK DAGING',
+          badgeText: s.invalidObject,
+          captionTitle: s.validationStatus,
+          specimenText: s.notMeatObject,
         ),
         const SizedBox(height: 14),
         Container(
@@ -132,7 +133,7 @@ class NonMeatRejectionView extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'VALIDASI GAMBAR',
+                          s.imageValidation,
                           style: AppTextStyles.labelSm.copyWith(
                             color: Colors.white.withValues(alpha: 0.82),
                             letterSpacing: 1.2,
@@ -140,7 +141,7 @@ class NonMeatRejectionView extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'OBJEK BUKAN DAGING',
+                          s.objectNotMeat,
                           style: AppTextStyles.headlineLgMobile.copyWith(
                             color: Colors.white,
                             fontSize: 21,
@@ -154,8 +155,10 @@ class NonMeatRejectionView extends StatelessWidget {
               const SizedBox(height: 12),
               Container(
                 width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -178,74 +181,39 @@ class NonMeatRejectionView extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: AppColors.bgSurface,
+            color: colors.bgSurface,
             borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: AppColors.borderSubtle, width: 1),
-            boxShadow: [AppShadows.softSm()],
+            border: Border.all(color: colors.borderSubtle, width: 1),
+            boxShadow: [AppShadows.softSm(color: colors.shadowBase)],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'TIPS MENGAMBIL FOTO DAGING',
+                s.meatPhotoTips,
                 style: AppTextStyles.labelMd.copyWith(
-                  color: AppColors.textPrimary,
+                  color: colors.textPrimary,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.5,
                 ),
               ),
               const SizedBox(height: 10),
-              const _RejectionTipRow(
+              _RejectionTipRow(
                 icon: Icons.center_focus_strong_rounded,
-                text:
-                    'Arahkan kamera dekat ke permukaan daging (jarak 15–30 cm).',
+                text: s.meatTip1,
               ),
               const SizedBox(height: 8),
-              const _RejectionTipRow(
+              _RejectionTipRow(
                 icon: Icons.wb_sunny_outlined,
-                text:
-                    'Pastikan pencahayaan terang & merata tanpa bayangan gelap.',
+                text: s.meatTip2,
               ),
               const SizedBox(height: 8),
-              const _RejectionTipRow(
+              _RejectionTipRow(
                 icon: Icons.crop_free_rounded,
-                text:
-                    'Hindari objek latar belakang mendominasi sebagian besar frame.',
+                text: s.meatTip3,
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 22),
-        Row(
-          children: [
-            Expanded(
-              child: ResultActionButton(
-                label: 'SELESAI',
-                icon: Icons.home_outlined,
-                iconFirst: true,
-                color: AppColors.bgSurface,
-                textColor: AppColors.textPrimary,
-                outlined: true,
-                onTap: () {
-                  Navigator.of(context).popUntil((route) => route.isFirst);
-                },
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: ResultActionButton(
-                label: 'AMBIL ULANG FOTO',
-                icon: Icons.photo_camera_rounded,
-                iconFirst: true,
-                color: AppColors.accent,
-                textColor: AppColors.onAccent,
-                outlined: false,
-                onTap: onScanAgain ??
-                    () => Navigator.of(context)
-                        .popUntil((route) => route.isFirst),
-              ),
-            ),
-          ],
         ),
       ],
     );
@@ -260,6 +228,7 @@ class _RejectionTipRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -269,7 +238,7 @@ class _RejectionTipRow extends StatelessWidget {
           child: Text(
             text,
             style: AppTextStyles.bodySm.copyWith(
-              color: AppColors.textSecondary,
+              color: colors.textSecondary,
               fontSize: 12.5,
               height: 1.4,
             ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../l10n/app_strings.dart';
 import '../../theme/theme.dart';
 import '../../widgets/vector_illustrations.dart';
 import '../capture_camera_service.dart';
@@ -104,12 +105,13 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     return AspectRatio(
       aspectRatio: 1 / 1,
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.xl),
-          boxShadow: [AppShadows.softCard(color: AppColors.primaryDark)],
+          boxShadow: [AppShadows.softCard(color: colors.shadowBase)],
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -247,7 +249,7 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
               top: 54,
               right: 14,
               child: Tooltip(
-                message: 'Lampu kilat',
+                message: AppStrings.of(context).flashTooltip,
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
@@ -302,7 +304,7 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
                       borderRadius: BorderRadius.circular(AppRadius.full),
                     ),
                     child: Text(
-                      'Ketuk layar untuk fokus',
+                      AppStrings.of(context).tapToFocus,
                       style: AppTextStyles.labelSm.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w600,
@@ -371,7 +373,7 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Kamera Belum Aktif',
+                  AppStrings.of(context).cameraInactiveTitle,
                   style: AppTextStyles.headlineSm.copyWith(
                     color: Colors.white,
                     fontSize: 16,
@@ -383,7 +385,7 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Ketuk tombol MULAI KAMERA di bawah untuk menyalakan kamera dan mulai memindai daging.',
+                  AppStrings.of(context).cameraInactiveBody,
                   style: AppTextStyles.bodySm.copyWith(
                     color: Colors.white.withValues(alpha: 0.88),
                     fontSize: 12.5,
@@ -444,7 +446,7 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Menyalakan kamera...',
+                AppStrings.of(context).cameraTurningOn,
                 style: AppTextStyles.labelMd.copyWith(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
@@ -458,7 +460,8 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
   }
 
   Widget _buildPermissionView({required bool permanentlyDenied}) {
-    final ctaLabel = permanentlyDenied ? 'BUKA PENGATURAN' : 'IZINKAN KAMERA';
+    final s = AppStrings.of(context);
+    final ctaLabel = permanentlyDenied ? s.openSettings : s.allowCamera;
     final onAction =
         permanentlyDenied ? widget.onOpenSettings : widget.onRequestPermission;
 
@@ -493,7 +496,7 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Akses Kamera Diperlukan',
+                  s.cameraAccessRequired,
                   style: AppTextStyles.headlineSm.copyWith(
                     color: Colors.white,
                     fontSize: 16,
@@ -504,8 +507,8 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
                 const SizedBox(height: 4),
                 Text(
                   permanentlyDenied
-                      ? 'Izin kamera ditolak. Aktifkan melalui pengaturan perangkat.'
-                      : 'Izinkan kamera agar pratinjau langsung aktif di kotak pindai.',
+                      ? s.cameraPermanentlyDeniedBody
+                      : s.cameraAllowBody,
                   style: AppTextStyles.bodySm.copyWith(
                     color: Colors.white.withValues(alpha: 0.88),
                     fontSize: 12.5,
@@ -594,7 +597,7 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  widget.statusMessage ?? 'Pratinjau kamera tidak tersedia',
+                  widget.statusMessage ?? AppStrings.of(context).cameraPreviewUnavailable,
                   style: AppTextStyles.bodySm.copyWith(
                     color: Colors.white.withValues(alpha: 0.92),
                     fontSize: 12.5,
@@ -624,7 +627,7 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
                         ),
                       ),
                       child: Text(
-                        'COBA LAGI',
+                        AppStrings.of(context).retryButton,
                         style: AppTextStyles.labelSm.copyWith(
                           color: Colors.white,
                           fontWeight: FontWeight.w800,
@@ -652,7 +655,7 @@ class _CaptureViewfinderState extends State<CaptureViewfinder> {
                   borderRadius: BorderRadius.circular(AppRadius.full),
                 ),
                 child: Text(
-                  'Ketuk Ambil Foto untuk membuka kamera',
+                  AppStrings.of(context).tapTakePhotoToOpenCamera,
                   style: AppTextStyles.labelSm.copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w600,
@@ -751,22 +754,23 @@ class CaptureTipsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Wrap(
+    final s = AppStrings.of(context);
+    return Wrap(
       alignment: WrapAlignment.center,
       spacing: 8,
       runSpacing: 8,
       children: [
         _CaptureTipChip(
           icon: Icons.wb_sunny_outlined,
-          label: 'Cahaya Cukup',
+          label: s.captureTipLight,
         ),
         _CaptureTipChip(
           icon: Icons.center_focus_strong_outlined,
-          label: 'Fokus Jelas',
+          label: s.captureTipFocus,
         ),
         _CaptureTipChip(
           icon: Icons.straighten_rounded,
-          label: 'Jarak 15–30 cm',
+          label: s.captureTipDistance,
         ),
       ],
     );
@@ -781,22 +785,23 @@ class _CaptureTipChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.bgSurface,
+        color: colors.bgSurface,
         borderRadius: BorderRadius.circular(AppRadius.full),
-        border: Border.all(color: AppColors.borderSubtle, width: 1),
+        border: Border.all(color: colors.borderSubtle, width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: AppColors.tertiaryDark),
+          Icon(icon, size: 14, color: colors.tertiaryInk),
           const SizedBox(width: 5),
           Text(
             label,
             style: AppTextStyles.labelSm.copyWith(
-              color: AppColors.textSecondary,
+              color: colors.textSecondary,
               fontWeight: FontWeight.w600,
             ),
           ),
