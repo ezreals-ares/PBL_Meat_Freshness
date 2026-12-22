@@ -700,8 +700,20 @@ Pada `ResultScreen`, seluruh konten (verdict, probabilitas, Tanya AI, catatan ke
 
 ### 🚧 Masih TODO
 
-#### Prioritas Rendah
-- [ ] **Ukuran font / aksesibilitas lanjutan** — opsi ukuran teks aplikasi (dark mode & bahasa sudah selesai)
+#### Prioritas Tinggi (Temuan Pasca-v1.9.0 & Dampak Langsung)
+- [ ] **Sinkronisasi Bahasa ID/EN *End-to-End*** — kirim parameter `locale` (`id`/`en`) ke `POST /llm/advice` (`FastAPI/llm_service.py`), gunakan kode alasan terstruktur pada `FastAPI/meat_validator.py`, dan lokalisasi pesan error jaringan/server di `lib/data/api/meat_prediction_remote_datasource.dart` melalui `AppStrings` agar mode English konsisten 100%.
+- [ ] **Kompresi Gambar & Progress Upload Bertahap** — resize/kompres gambar lokal ke sisi terpanjang ±1024 px sebelum dikirim via `MultipartFile` (memangkas ukuran unggahan >90%), serta ubah indikator loading tunggal menjadi dua tahap (`MENGUNGGAH…` → `MENGANALISIS…`).
+- [ ] **Quality Gate Input & Panduan Framing Dinamis** — hitung kecerahan rata-rata & ketajaman (*variance of Laplacian*) secara lokal di `PreviewScreen` sebelum mengirim ke API (tampilkan peringatan + opsi `AMBIL ULANG` / `LANJUT SAJA` bila terlalu gelap/blur), serta tambahkan *hint* dinamis ringan di atas *viewfinder* 1:1 `CaptureScreen`.
+
+#### Prioritas Sedang (Nilai Tambah Produk & UX)
+- [ ] **Crop Area Daging (1:1) di `PreviewScreen`** — sediakan fitur potong area daging untuk foto galeri/jarak jauh agar latar belakang berkurang dan `meat_coverage` serta segmentasi warna SVM lebih akurat.
+- [ ] **Ringkasan Riwayat di Beranda & Filter `meat_type`** — tampilkan statistik singkat hasil pindai (mis. 7/30 hari terakhir) di `HomeScreen` dari SQLite, dan tambahkan filter berdasarkan jenis daging (`meat_type`) di `HistoryScreen`.
+- [ ] **Cache Saran AI Gemini & Catatan di SQLite** — simpan jawaban `/llm/advice` terakhir serta catatan opsional pengguna per hasil pindai di SQLite agar tetap dapat dibaca saat membuka riwayat maupun dalam kondisi offline.
+
+#### Prioritas Rendah (Aksesibilitas, Bug Minor & Pengembangan Lanjutan)
+- [ ] **Ukuran Font & Aksesibilitas Lanjutan** — opsi ukuran teks aplikasi di `SettingsScreen`, perbaikan tinggi kaku `56dp` bottom nav bar di `shell_screen.dart` agar adaptif terhadap *text-scale*, pelengkapan `Semantics(button: true)` di `PressableScale`, target sentuh `≥44dp`, serta pencegahan tabrakan badge pada `ResultImagePreview`.
+- [ ] **Perbaikan Bug & Aset Minor** — tambahkan guard `isNaN`/`clamp(0, 100)` pada konversi persentase `.toInt()` di `freshness_result_cards.dart` dan `history_card.dart`, serta lengkapi aset `assets/images/meat_rotten.png` agar animasi crossfade `SplashScreen` berjalan penuh.
+- [ ] **Pengembangan Lanjutan (Opsional)** — *two-stage gatekeeper* `meat` vs `non_meat` di `FastAPI/`, metadata `model_version` & `latency_ms` pada `/predict/svm`, ilustrasi contoh foto Benar vs Salah di `PhotoGuideCard`, serta antrean offline/simpan draf foto.
 
 ---
 
