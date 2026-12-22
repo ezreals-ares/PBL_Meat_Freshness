@@ -3,33 +3,69 @@
 **Proyek:** Meat Fresh AI — Deteksi Kesegaran Daging Berbasis Citra (PBL Terintegrasi, Semester 5)
 **Repository:** [ezreals-ares/PBL_Meat_Freshness](https://github.com/ezreals-ares/PBL_Meat_Freshness)
 **Branch yang dilaporkan:** `dev` (branch aktif pengembangan)
-**Periode commit:** 9 September 2026 – 30 November 2026
-**Tanggal laporan dibuat:** 30 November 2026, 20.08 WIB
-**Sumber data:** Riwayat commit GitHub branch `dev`, dicek langsung pada 30 November 2026
+**Periode commit:** 9 September 2026 – 22 Desember 2026
+**Tanggal laporan dibuat:** 22 Desember 2026, 08.40 WIB
+**Sumber data:** Riwayat commit GitHub branch `dev`, dicek langsung pada 22 Desember 2026
 
 ## Ringkasan
 
-Total **95 commit** oleh **4 kontributor** di branch `dev` selama periode tersebut.
+Total **135 commit** oleh **4 kontributor** di branch `dev` selama periode tersebut.
 
 | Anggota | GitHub | Peran | Commit | Persentase | Commit pertama | Commit terakhir |
 |---|---|---|---|---|---|---|
-| Nawaf Azril Annaufal | `ezreals-ares` | Project Manager | 76 | 80.0% | 09 Sep 2026 11.12 WIB | 30 Nov 2026 20.07 WIB |
-| Rafi Abyantara Pratama | `rafi1624` | Mobile Engineer | 14 | 14.7% | 22 Okt 2026 09.26 WIB | 30 Nov 2026 09.04 WIB |
-| Adellia Salsa Al Barra | `Adellia03` | QA / Tester — QA Lead | 3 | 3.2% | 12 Okt 2026 09.46 WIB | 12 Okt 2026 09.57 WIB |
-| Bima Adiwijaya | `bimaadiwijaya8` | ML Engineer | 2 | 2.1% | 21 Okt 2026 16.44 WIB | 02 Nov 2026 06.46 WIB |
+| Nawaf Azril Annaufal | `ezreals-ares` | Project Manager | 112 | 83,0% | 09 Sep 2026 11.12 WIB | 22 Des 2026 08.24 WIB |
+| Rafi Abyantara Pratama | `rafi1624` | Mobile Engineer | 14 | 10,4% | 22 Okt 2026 09.26 WIB | 30 Nov 2026 09.04 WIB |
+| Adellia Salsa Al Barra | `Adellia03` | QA / Tester — QA Lead | 6 | 4,4% | 12 Okt 2026 09.46 WIB | 02 Des 2026 22.56 WIB |
+| Bima Adiwijaya | `bimaadiwijaya8` | ML Engineer | 3 | 2,2% | 21 Okt 2026 16.44 WIB | 03 Des 2026 08.29 WIB |
 
 ## Nawaf Azril Annaufal — Project Manager
 
 - **GitHub:** [ezreals-ares](https://github.com/ezreals-ares)
-- **Total commit di `dev`:** 76 (57 commit langsung, 19 merge commit)
-- **Periode aktif:** 09 Sep 2026 11.12 – 30 Nov 2026 20.07 WIB
+- **Total commit di `dev`:** 112 (86 commit langsung, 26 merge commit)
+- **Periode aktif:** 09 Sep 2026 11.12 – 22 Des 2026 08.24 WIB
 
-**Fokus pekerjaan:** inisiasi Flutter, FastAPI (`/predict/svm` dan `/predict/netv2`, autentikasi API key, rate limiting, validasi heuristik non-meat), integrasi Dio dan arsitektur domain/data/presentation, dokumentasi dan README, pengujian E2E Appium WebdriverIO dengan Allure reporting dan pengujian unit data/domain, modularisasi widget home/capture/result, hardening SQLite dan parsing model, optimasi performa (classify-first, shell, preview, riwayat), SettingsScreen dan pengecekan kesehatan server (ServerHealthRepository, endpoint /health), fullscreen image viewer hasil scan, multi-select dan batch delete riwayat, transisi tab dan indikator bottom nav, serta sinkronisasi dokumentasi (README, DOKUMENTASI v1.4.0) dan spesifikasi E2E, migrasi asisten food-safety LLM dari Groq ke Google AI Studio Gemini (fallback model, retry, penanganan 503, render Markdown AI) dan dokumentasi alur training SVM, serta me-merge PR dari branch fs1, fs3, dan fs4.
+**Fokus pekerjaan:** inisiasi Flutter, FastAPI (`/predict/svm` dan `/predict/netv2`, autentikasi API key, rate limiting, validasi heuristik non-meat), integrasi Dio dan arsitektur domain/data/presentation, dokumentasi dan README, pengujian E2E Appium WebdriverIO dengan Allure reporting dan pengujian unit data/domain, modularisasi widget home/capture/result, hardening SQLite dan parsing model, optimasi performa (classify-first, shell, preview, riwayat), SettingsScreen dan pengecekan kesehatan server (ServerHealthRepository, endpoint /health), fullscreen image viewer hasil scan, multi-select dan batch delete riwayat, transisi tab dan indikator bottom nav, serta sinkronisasi dokumentasi (README, DOKUMENTASI v1.4.0) dan spesifikasi E2E, migrasi asisten food-safety LLM dari Groq ke Google AI Studio Gemini (fallback model, retry, penanganan 503, render Markdown AI) dan dokumentasi alur training SVM, animasi keyboard dan layout Markdown AskAiBottomSheet, FTUE Coach Marks (core, provider, overlay, dan kontrol settings), live camera viewfinder, upload langsung dari home, dan tur FTUE per layar, perbaikan navigasi (cegah kedip transisi tab, PINDAI LAGI kembali ke tab Scan dari asal mana pun, Back dari Scan/History kembali ke Home, dan cegah refresh riwayat diam-diam), pembatalan request scan dan blokir Back saat analisis, penanganan overlay offline dan spam request, perbaikan kamera (cegah reaktivasi background dan serialisasi operasi controller) serta race cancel/state (P1 #7–#14, P2 #2), migrasi penuh aplikasi ke SVM dan penghapusan endpoint, model, dan ai-edge-litert MobileNetV2 beserta sinkronisasi dokumentasi SVM-only, serta me-merge PR dari branch fs1, fs3, dan fs4, termasuk PR #18 dan PR #19, me-merge branch fs2 dan fs3 ke fs1, dan menambahkan notebook perbandingan SVM vs Random Forest, badge status server online/offline di home, precaching gambar dan ikon aplikasi, start manual sesi kamera, penghapusan ekspor History, kartu server Settings, dan ikon header Result, serta catatan arsitektur dan transisi kamera P1 #15, dark mode, lokalisasi ID/EN, UX daging merah, dan revisi UI, update namespace Android com.meatfresh.ai, release signing, dan metadata pubspec, update DOKUMENTASI.md ke v1.9.0 dan Appium POMs/specs/MainActivity untuk UI yang didesain ulang, serta me-merge PR #20 dari branch fs1, menambahkan temuan perbaikan pasca-v1.9.0 beserta backlog fitur, me-merge PR #22 dari branch fs1, serta mempublikasikan laporan Milestone 3, manual book, presentasi, dan poster dan me-merge PR #23 dari branch fs1.
 
 ### Daftar commit
 
 | Tanggal (WIB) | SHA | Pesan commit |
 |---|---|---|
+| 22 Des 2026 08.24 | `2b8e728` | Merge pull request #23 from ezreals-ares/fs1 |
+| 22 Des 2026 08.22 | `052cd16` | docs(milestone3): publish Milestone 3 report, manual book, presentation, and poster |
+| 09 Des 2026 19.31 | `e9227aa` | Merge pull request #22 from ezreals-ares/fs1 |
+| 09 Des 2026 19.29 | `e659e25` | docs(mobile): add post-v1.9.0 improvement findings and feature backlog |
+| 06 Des 2026 10.53 | `749abce` | Merge pull request #20 from ezreals-ares/fs1 |
+| 06 Des 2026 10.46 | `f78678a` | docs(mobile): update DOKUMENTASI.md to v1.9.0 |
+| 06 Des 2026 10.46 | `05bfe82` | test(e2e): update Appium POMs, specs, and MainActivity for redesigned UI |
+| 06 Des 2026 10.46 | `1b6f68f` | feat(mobile): add dark mode, ID/EN localization, red-meat UX, and UI revisions |
+| 06 Des 2026 10.46 | `7dd450c` | build(android): update com.meatfresh.ai namespace, release signing, and pubspec metadata |
+| 03 Des 2026 21.08 | `9c69782` | docs(mobile): update architecture and P1 #15 camera transition notes |
+| 03 Des 2026 21.08 | `c04d2a1` | refactor(ui): remove History export, Settings server card, and Result header icon |
+| 03 Des 2026 21.08 | `6b0c232` | fix(capture): add manual camera session start and eliminate transition blinks |
+| 03 Des 2026 21.07 | `b3c6eeb` | feat(home): add online/offline server badge, app icon, and image precaching |
+| 03 Des 2026 09.47 | `07d164c` | Merge pull request #19 from ezreals-ares/fs1 |
+| 03 Des 2026 08.33 | `69f2724` | Merge branch 'fs3' of https://github.com/ezreals-ares/PBL_Meat_Freshness into fs1 |
+| 03 Des 2026 08.33 | `8aed7e9` | feat(NB): add notebook svm vs rf |
+| 03 Des 2026 00.00 | `8dce4c7` | Merge branch 'fs2' of https://github.com/ezreals-ares/PBL_Meat_Freshness into fs1 |
+| 02 Des 2026 21.08 | `1ebf4c7` | Merge pull request #18 from ezreals-ares/fs1 |
+| 02 Des 2026 20.58 | `cc5c5f7` | docs: update README, DOKUMENTASI.md, and AutomationTest for SVM-only migration |
+| 02 Des 2026 20.57 | `83b60fc` | refactor(fastapi): remove MobileNetV2 endpoint, model, and ai-edge-litert |
+| 02 Des 2026 20.57 | `e4c775b` | feat(mobile): migrate app fully to SVM and add connection-check button feedback |
+| 02 Des 2026 16.33 | `899275e` | docs(mobile): update audit priorities and mark P1 #10-#14 resolved |
+| 02 Des 2026 16.33 | `6e0f594` | fix(scan): eliminate cancel/state races and enforce clean architecture (P1 #11, #13, #14) |
+| 02 Des 2026 16.32 | `2d9cb7c` | fix(camera): prevent background reactivation and serialize controller ops (P1 #10, #12) |
+| 02 Des 2026 15.52 | `906f13e` | fix(navigation): return to Home tab on Back from Scan or History (P2 #2) |
+| 02 Des 2026 15.39 | `4677a4a` | fix(scan): prevent offline overlay hang, request spam, and show top error SnackBar |
+| 02 Des 2026 13.55 | `57612c5` | docs(mobile): mark P1 #7 and #8 resolved in DOKUMENTASI.md |
+| 02 Des 2026 13.55 | `8eca28b` | fix(scan): support request cancellation and block Back during analysis |
+| 02 Des 2026 13.55 | `1533152` | fix(navigation): route PINDAI LAGI back to Scan tab from any origin |
+| 02 Des 2026 02.08 | `122e7a0` | style(ui): remove redundant status badges and labels on Home and Scan screens |
+| 02 Des 2026 02.08 | `a022a88` | fix(navigation): prevent tab transition blink and silent history refresh |
+| 02 Des 2026 01.27 | `21b7b16` | docs: update README.md and MobileApps/DOKUMENTASI.md for live camera, direct upload, and FTUE |
+| 02 Des 2026 01.27 | `eb1c12e` | feat(capture): add live camera viewfinder, direct home upload, and screen FTUE tours |
+| 02 Des 2026 01.27 | `28dc0f1` | feat(ftue): add FTUE Coach Marks core, provider, overlay, and settings controls |
+| 02 Des 2026 01.26 | `e0ff36f` | fix(llm): smooth AskAiBottomSheet keyboard animation and Markdown layout |
+| 30 Nov 2026 20.08 | `00d506f` | docs(report): update CommitReport.md |
 | 30 Nov 2026 20.07 | `8f65093` | Merge pull request #17 from ezreals-ares/fs1 |
 | 30 Nov 2026 20.05 | `1f4ee68` | docs(report): update CommitReport.md |
 | 30 Nov 2026 12.57 | `835abc7` | fix(mobile): render AI Markdown responses and extend LLM receive timeout |
@@ -46,17 +82,17 @@ Total **95 commit** oleh **4 kontributor** di branch `dev` selama periode terseb
 | 29 Nov 2026 00.16 | `35b08b2` | refactor(mobile): remove search bar and filter icon from HistoryScreen |
 | 29 Nov 2026 00.16 | `dca1d78` | feat(mobile): add smooth tab transition and sliding bottom nav indicator in ShellScreen |
 | 28 Nov 2026 23.46 | `2fa5d63` | Merge pull request #14 from ezreals-ares/fs1 |
-| 28 Nov 2026 23.39 | `b1ab342` | refactor(mobile): centralize non_meat constant, add value equality, and remove statusEmoji |
 | 28 Nov 2026 23.39 | `1bbaff5` | test(mobile): add domain model tests, update usecase tests, and sync documentation |
 | 28 Nov 2026 23.39 | `004afc3` | perf(mobile): switch AnalyzeMeatUseCase to classify-first with null guards and interface contracts |
+| 28 Nov 2026 23.39 | `b1ab342` | refactor(mobile): centralize non_meat constant, add value equality, and remove statusEmoji |
 | 28 Nov 2026 23.22 | `5493523` | test(mobile): add data layer unit tests and sync documentation |
 | 28 Nov 2026 23.22 | `93ee1c7` | perf(mobile): add API upload/timeout guards and collision-safe local image storage |
-| 28 Nov 2026 23.22 | `459274b` | fix(mobile): harden SQLite init, index created_at, and clean up orphan scan images |
 | 28 Nov 2026 23.22 | `346efb3` | refactor(mobile): decouple model codec, harden parsing, and use exhaustive routing |
-| 28 Nov 2026 22.48 | `77ae62e` | perf(mobile): optimize shell, preview, history rendering, and filtering |
+| 28 Nov 2026 23.22 | `459274b` | fix(mobile): harden SQLite init, index created_at, and clean up orphan scan images |
 | 28 Nov 2026 22.48 | `50a0429` | docs(mobile): update history screen tests and sync v1.3.0 documentation |
-| 28 Nov 2026 22.48 | `c560740` | refactor(mobile): clean up obsolete widgets and extract shared UI components |
+| 28 Nov 2026 22.48 | `77ae62e` | perf(mobile): optimize shell, preview, history rendering, and filtering |
 | 28 Nov 2026 22.48 | `2455394` | refactor(mobile): modularize home, capture, and result screen widgets |
+| 28 Nov 2026 22.48 | `c560740` | refactor(mobile): clean up obsolete widgets and extract shared UI components |
 | 28 Nov 2026 19.50 | `61521d2` | Merge pull request #13 from ezreals-ares/fs1 |
 | 28 Nov 2026 19.42 | `aa6991f` | feat(mobile): handle non-meat rejection and clean up scan images |
 | 28 Nov 2026 19.42 | `9a4eff6` | feat(fastapi): add heuristic non-meat validation for predictions |
@@ -137,15 +173,18 @@ Total **95 commit** oleh **4 kontributor** di branch `dev` selama periode terseb
 ## Adellia Salsa Al Barra — QA / Tester — QA Lead
 
 - **GitHub:** `Adellia03`
-- **Total commit di `dev`:** 3
-- **Periode aktif:** 12 Okt 2026 09.46 – 12 Okt 2026 09.57 WIB
+- **Total commit di `dev`:** 6 (5 commit langsung, 1 merge commit)
+- **Periode aktif:** 12 Okt 2026 09.46 – 02 Des 2026 22.56 WIB
 
-**Fokus pekerjaan:** inisiasi awal proyek (PBL Init) dan rekomendasi penyimpanan.
+**Fokus pekerjaan:** inisiasi awal proyek (PBL Init) dan rekomendasi penyimpanan, integration test, splash screen, serta merge branch `dev` ke fs2.
 
 ### Daftar commit
 
 | Tanggal (WIB) | SHA | Pesan commit |
 |---|---|---|
+| 02 Des 2026 22.56 | `de1c01d` | splash screen |
+| 02 Des 2026 13.07 | `385cb9a` | Merge branch 'dev' into fs2 |
+| 23 Nov 2026 04.57 | `b9c6260` | add integration_test |
 | 12 Okt 2026 09.57 | `9a4f93d` | PBL Init |
 | 12 Okt 2026 09.54 | `adea119` | PBL Init |
 | 12 Okt 2026 09.46 | `8d00558` | Menambahkan Rekomendasi Penyimpanan |
@@ -153,25 +192,26 @@ Total **95 commit** oleh **4 kontributor** di branch `dev` selama periode terseb
 ## Bima Adiwijaya — ML Engineer
 
 - **GitHub:** [bimaadiwijaya8](https://github.com/bimaadiwijaya8)
-- **Total commit di `dev`:** 2
-- **Periode aktif:** 21 Okt 2026 16.44 – 02 Nov 2026 06.46 WIB
+- **Total commit di `dev`:** 3
+- **Periode aktif:** 21 Okt 2026 16.44 – 03 Des 2026 08.29 WIB
 
-**Fokus pekerjaan:** pelatihan model MobileNetV2 di Google Colab, dikirim via branch fs3 (PR #2 dan PR #4).
+**Fokus pekerjaan:** pelatihan model MobileNetV2 di Google Colab, dikirim via branch fs3 (PR #2 dan PR #4), serta penggantian ikon launcher dan web aplikasi dengan ikon MeatFresh AI.
 
 ### Daftar commit
 
 | Tanggal (WIB) | SHA | Pesan commit |
 |---|---|---|
+| 03 Des 2026 08.29 | `16ec06b` | feat(mobile): replace default launcher and web icons with MeatFresh AI icon |
 | 02 Nov 2026 06.46 | `4ac340a` | Dibuat menggunakan Colab |
 | 21 Okt 2026 16.44 | `c6c1665` | Dibuat menggunakan Colab |
 
-## Status Branch Lain (per 30 November 2026)
+## Status Branch Lain (per 22 Desember 2026)
 
 | Branch | Keterangan |
 |---|---|
-| `dev` | Branch aktif. 95 commit, 4 kontributor. Commit terakhir: `Merge pull request #17 from ezreals-ares/fs1` oleh Nawaf, 30 November 2026 pukul 20.07 WIB. |
-| `fs1` | 92 commit — seluruh isi fs1 sudah masuk `dev` lewat PR #17 (merge 30 Nov 2026 pukul 20.07 WIB). fs1 tertinggal 3 commit dari `dev`: merge commit `c273b4c` (PR #15), `1f4ee68` (update CommitReport.md), dan merge commit `8f65093` (PR #17) itu sendiri. |
-| `fs4` | 58 commit — commit `d2a3e5f` LLM Groq oleh Rafi (30 Nov 2026 09.04 WIB) kini sudah masuk `dev` lewat PR #17. Sebelumnya isinya pekerjaan Rafi (redesign UI 22 Nov 2026), sudah di-merge ke `dev` lewat PR #11. |
-| `fs3` | 3 commit — 2 commit Bima (Colab, 21 Okt dan 1 Nov 2026) ditambah initial commit. Keduanya sudah masuk `dev` lewat PR #2 dan PR #4. |
-| `fs2` | 64 commit — berisi 63 commit `dev` per 22 November 2026 ditambah 1 commit `b9c6260` "add integration_test" oleh Adellia03 (23 Nov 2026 04.57 WIB). Commit tambahan ini belum di-merge ke `dev`, dan fs2 tertinggal 32 commit dari `dev`: `411aa7d` (update CommitReport.md, 24 Nov 2026), 15 commit 28 November 2026, 9 commit 29 November 2026, `1f4ee68` (update CommitReport.md, 30 Nov 2026), 5 commit LLM 30 November 2026, dan merge PR #17 (`8f65093`). |
-| `production` | 89 commit — `dev` di-merge ke `production` lewat PR #16 (merge 29 Nov 2026 pukul 14.40 WIB, `62b401c`). Production kini berisi seluruh 88 commit `dev` ditambah merge commit tersebut; ini merge pertama dari `dev` ke `production`. |
+| `dev` | Branch aktif. 135 commit, 4 kontributor. Commit terakhir: `Merge pull request #23 from ezreals-ares/fs1` oleh Nawaf, 22 Desember 2026 pukul 08.24 WIB. |
+| `fs1` | 131 commit — seluruh isi `dev` sudah masuk fs1 kecuali merge commit PR #19 (`07d164c`), PR #20 (`749abce`), PR #22 (`e9227aa`), dan PR #23 (`2b8e728`). fs1 tidak punya commit baru yang belum masuk `dev`; commit `052cd16` tanggal 22 Desember 2026 (publikasi laporan Milestone 3, manual book, presentasi, dan poster) sudah masuk `dev` lewat PR #23. |
+| `fs2` | 99 commit — seluruh isi fs2 kini sudah masuk `dev` lewat PR #19 (merge 3 Des 2026 pukul 09.47 WIB), termasuk `b9c6260` "add integration_test", `385cb9a` "Merge branch 'dev' into fs2", dan `de1c01d` "splash screen" oleh Adellia03. fs2 tertinggal 36 commit dari `dev` (18 commit 2 Desember 2026, 9 commit 3 Desember 2026, 5 commit 6 Desember 2026, 2 commit 9 Desember 2026, dan 2 commit 22 Desember 2026). |
+| `fs3` | 115 commit — 2 commit Bima (Colab, 21 Okt dan 1 Nov 2026) dan commit ikon `16ec06b` (3 Des 2026) sudah masuk `dev` lewat PR #19. fs3 tertinggal 20 commit dari `dev`: `b9c6260` "add integration_test" (23 Nov 2026), `385cb9a` "Merge branch 'dev' into fs2" dan `de1c01d` "splash screen" (pekerjaan Adellia03 dari fs2, 2 Des 2026), `8dce4c7` (merge fs2 ke fs1), `8aed7e9` (notebook svm vs rf), `69f2724` (merge fs3 ke fs1), `07d164c` (merge PR #19), dan 4 commit fs1 tanggal 3 Desember 2026 (`b3c6eeb`, `6b0c232`, `c04d2a1`, `9c69782`), serta 5 commit tanggal 6 Desember 2026 termasuk merge PR #20 (`749abce`), 2 commit tanggal 9 Desember 2026 (`e659e25` dan merge PR #22 `e9227aa`), dan 2 commit tanggal 22 Desember 2026 (`052cd16` dan merge PR #23 `2b8e728`). |
+| `fs4` | 58 commit — commit `d2a3e5f` LLM Groq oleh Rafi (30 Nov 2026 09.04 WIB) kini sudah masuk `dev` lewat PR #17. Sebelumnya isinya pekerjaan Rafi (redesign UI 22 Nov 2026), sudah di-merge ke `dev` lewat PR #11. fs4 tertinggal 77 commit dari `dev` (6 commit 22 November 2026, 1 commit 23 November 2026, 1 commit 24 November 2026, 15 commit 28 November 2026, 9 commit 29 November 2026, 7 commit 30 November 2026, 20 commit 2 Desember 2026, 9 commit 3 Desember 2026, 5 commit 6 Desember 2026, 2 commit 9 Desember 2026, dan 2 commit 22 Desember 2026). |
+| `production` | 133 commit — `dev` di-merge ke `production` lewat PR #21 (merge 6 Des 2026 pukul 10.55 WIB, `42587d9`). Production kini berisi 131 commit `dev` (per 6 Desember 2026) ditambah 2 merge commit (`62b401c` PR #16 dan `42587d9` PR #21); ini merge kedua dari `dev` ke `production`. Production kini tertinggal 4 commit dari `dev`: `e659e25` dan merge PR #22 (`e9227aa`) tanggal 9 Desember 2026, serta `052cd16` dan merge PR #23 (`2b8e728`) tanggal 22 Desember 2026. |
